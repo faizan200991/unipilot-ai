@@ -1,0 +1,185 @@
+{
+  "name": "UniPilot AI - Daily Academic Deadline Monitor",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      },
+      "id": "e43b18a2-7d2e-4b21-96f7-b7d156ce5012",
+      "name": "Daily Morning Schedule (8:00 AM)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.UNIPILOT_API_URL || 'http://host.docker.internal:8000' }}/api/notifications/check-deadlines",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Automation-Secret",
+              "value": "={{ $env.AUTOMATION_SECRET_TOKEN || 'replace-with-a-random-secure-token' }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": []
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "67b93892-23f1-4df2-a9b8-c923d8c1e550",
+      "name": "Fetch UniPilot Reminders",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $json.active_alerts ? $json.active_alerts.length : ($json.activeAlertsCount || 0) }}",
+              "operation": "larger",
+              "value2": 0
+            }
+          ]
+        }
+      },
+      "id": "5f3a0271-46da-4cae-94e8-8a7161bcfc23",
+      "name": "Has Active Alerts?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        700,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\nconst alerts = data.active_alerts || data.alerts || [];\nlet digest = '🔔 *UniPilot AI Academic Morning Briefing*\\n\\n';\n\nfor (const alert of alerts) {\n  const severity = alert.severity || 'upcoming_7d';\n  const icon = severity === 'overdue' ? '⚠️ OVERDUE' : (severity === 'critical_24h' ? '🚨 DUE <24H' : '📌 UPCOMING');\n  const title = alert.task_title || alert.taskTitle;\n  const hours = alert.hours_left !== undefined ? alert.hours_left : alert.hoursLeft;\n  const action = alert.recommended_action || alert.recommendedAction;\n  digest += `${icon}: *${alert.subject} - ${title}*\\n`;\n  digest += `Deadline: ${alert.deadline} (${hours}h remaining)\\n`;\n  digest += `Action: ${action}\\n\\n`;\n}\n\nreturn [{ json: { summary: digest, alertsCount: alerts.length, generatedAt: new Date().toISOString() } }];"
+      },
+      "id": "8c459812-7bb3-41ef-bb66-8964d72f5341",
+      "name": "Format Daily Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        920,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "unipilot-manual-check",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "1192e8a1-55bb-4aa1-9e23-77cdbc992211",
+      "name": "Manual Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1.1,
+      "position": [
+        240,
+        500
+      ],
+      "webhookId": "unipilot-manual-check"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"status\": \"success\",\n  \"message\": \"UniPilot deadline audit triggered\",\n  \"alertsProcessed\": $json.alertsCount,\n  \"digest\": $json.summary\n}",
+        "options": {}
+      },
+      "id": "d04a6211-12c8-47f2-9512-bb2d8299a9a1",
+      "name": "Webhook Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1140,
+        220
+      ]
+    }
+  ],
+  "connections": {
+    "Daily Morning Schedule (8:00 AM)": {
+      "main": [
+        [
+          {
+            "node": "Fetch UniPilot Reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch UniPilot Reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch UniPilot Reminders": {
+      "main": [
+        [
+          {
+            "node": "Has Active Alerts?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Active Alerts?": {
+      "main": [
+        [
+          {
+            "node": "Format Daily Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Daily Digest": {
+      "main": [
+        [
+          {
+            "node": "Webhook Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none" width="100%" height="100%">
+  <!-- UniPilot Emblem / Favicon -->
+  <g id="unipilot-emblem">
+    <!-- Dark Navy "U" Body -->
+    <path
+      d="M160 130 V325 C160 380 205 425 260 425 C315 425 355 380 355 325 V280 H310 V325 C310 355 285 380 260 380 C235 380 205 355 205 325 V130 H160 Z"
+      fill="#001D4A"
+    />
+
+    <!-- Diagonal Gauge Arrow (Sky Blue #00A3FF) -->
+    <!-- Shaft -->
+    <path
+      d="M245 355 L375 225 L395 245 L265 375 Z"
+      fill="#00A3FF"
+    />
+
+    <!-- Orthogonal Geometric Arrowhead pointing 45 deg Northeast -->
+    <path
+      d="M346 164 H434 V252 H390 V224 L374 240 L346 212 L362 196 H346 Z"
+      fill="#00A3FF"
+    />
+
+    <!-- Diamond / Square Pivot on Shaft (Navy with White Dot) -->
+    <g transform="translate(305, 295) rotate(45)">
+      <rect x="-18" y="-18" width="36" height="36" fill="#001D4A" rx="3" />
+      <circle cx="0" cy="0" r="5" fill="#FFFFFF" />
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,7 @@
+{
+  "name": "UniPilot AI",
+  "description": "A calm, student-friendly academic automation agent and assistant for university assignments, deadlines, study planning, and course documents.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
+

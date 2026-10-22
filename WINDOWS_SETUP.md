@@ -1,0 +1,98 @@
+# UniPilot AI — Windows Local Setup Guide
+
+This guide provides step-by-step instructions for running UniPilot AI on Windows 10/11 using PowerShell or Command Prompt.
+
+---
+
+## 1. Prerequisites
+
+Make sure the following tools are installed on your Windows machine:
+- **Node.js**: v20 or newer ([nodejs.org](https://nodejs.org))
+- **Python**: 3.10, 3.11, or 3.12 ([python.org](https://www.python.org) - ensure "Add python.exe to PATH" is checked during installation)
+- **Git**: ([git-scm.com](https://git-scm.com))
+
+---
+
+## 2. Frontend & Full-Stack Server Setup
+
+Open **PowerShell** in the project root directory:
+
+```powershell
+# 1. Install Node.js dependencies
+npm install
+
+# 2. Copy the environment template
+Copy-Item .env.example .env
+
+# 3. Optional: Add your Gemini API key in .env (if you want live AI instead of Demo Mode)
+# GEMINI_API_KEY="AIzaSy..."
+
+# 4. Start the application
+npm run dev
+```
+
+The application will launch on `http://localhost:3000`. You can open your browser immediately.
+
+---
+
+## 3. Python Microservice Setup (Optional / Standalone Agent)
+
+To run the dedicated Python FastAPI agent alongside the Node full-stack server:
+
+Open a new **PowerShell** window:
+
+```powershell
+# 1. Navigate to the python_agent directory
+cd python_agent
+
+# 2. Create a virtual environment
+python -m venv venv
+
+# 3. Activate the virtual environment
+.\venv\Scripts\Activate.ps1
+# (Note: If you receive an Execution Policy error, run: Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass)
+
+# 4. Install dependencies
+pip install -r requirements.txt
+
+# 5. Run the unit and scheduling tests
+python test_agent.py
+
+# 6. Start the FastAPI server
+uvicorn main:app --reload --port 8000
+```
+
+The FastAPI interactive documentation will be available at:
+`http://localhost:8000/docs`
+
+---
+
+## 4. Supabase Database Setup (Optional)
+
+UniPilot AI works out of the box with zero external configuration using its built-in persistent storage adapter. If you want to connect a live Supabase PostgreSQL database:
+
+1. Create a free project at [supabase.com](https://supabase.com).
+2. Go to the **SQL Editor** in your Supabase dashboard.
+3. Open `supabase/schema.sql` from this repository, copy its contents, and click **Run**.
+4. Navigate to **Project Settings > API** in Supabase and copy:
+   - Project URL
+   - `anon` `public` API key
+5. Paste these into your `.env` file:
+   ```env
+   VITE_SUPABASE_URL="https://your-project.supabase.co"
+   VITE_SUPABASE_ANON_KEY="your-anon-key"
+   ```
+6. Restart `npm run dev`.
+
+---
+
+## 5. n8n Deadline Automation (Optional)
+
+1. Run n8n locally using npx:
+   ```powershell
+   npx n8n
+   ```
+2. Open `http://localhost:5678` in your browser.
+3. Go to **Workflows > Import from file** and select `n8n/deadline_reminders_workflow.json`.
+4. Activate the workflow to enable daily 8:00 AM academic deadline briefings.
+5. Alternatively, test the automation directly from the in-app UniPilot dashboard with the **Run Deadline Check** button.
