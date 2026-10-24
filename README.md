@@ -126,13 +126,12 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ### 2. Standalone Python Agent (FastAPI)
 ```bash
-cd python_agent
 python3 -m venv venv
 # On Windows: .\venv\Scripts\Activate.ps1
 # On Linux/macOS: source venv/bin/activate
-pip install -r requirements.txt
+pip install -r python_agent/requirements.txt
 python -m unittest discover -s . -v
-uvicorn main:app --reload --port 8000
+uvicorn python_agent.main:app --reload --port 8000
 ```
 Interactive API documentation: [http://localhost:8000/docs](http://localhost:8000/docs)
 

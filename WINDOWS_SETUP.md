@@ -42,8 +42,6 @@ To run the dedicated Python FastAPI agent alongside the Node full-stack server:
 Open a new **PowerShell** window:
 
 ```powershell
-# 1. Navigate to the python_agent directory
-cd python_agent
 
 # 2. Create a virtual environment
 python -m venv venv
@@ -53,13 +51,13 @@ python -m venv venv
 # (Note: If you receive an Execution Policy error, run: Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass)
 
 # 4. Install dependencies
-pip install -r requirements.txt
+pip install -r python_agent/requirements.txt
 
 # 5. Run the unit and scheduling tests
 python test_agent.py
 
 # 6. Start the FastAPI server
-uvicorn main:app --reload --port 8000
+uvicorn python_agent.main:app --reload --port 8000
 ```
 
 The FastAPI interactive documentation will be available at:

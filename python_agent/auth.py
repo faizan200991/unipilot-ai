@@ -53,6 +53,25 @@ def decode_jwt_unverified_payload(token: str) -> dict:
         return {}
 
 
+def _verify_with_supabase_auth(token: str, supabase_url: str, api_key: str) -> UserContext:
+    """Ask Supabase Auth who this token belongs to. Anything other than a clear 'yes' is a rejection."""
+    import httpx
+    try:
+        res = httpx.get(
+            f"{supabase_url.rstrip('/')}/auth/v1/user",
+            headers={"Authorization": f"Bearer {token}", "apikey": api_key},
+            timeout=10,
+        )
+    except Exception:
+        raise HTTPException(status_code=503, detail="Could not verify your login right now. Please try again.")
+    if res.status_code != 200:
+        raise HTTPException(status_code=401, detail="Invalid or expired login token.")
+    user = res.json()
+    if not user.get("id"):
+        raise HTTPException(status_code=401, detail="Invalid or expired login token.")
+    return UserContext(user_id=user["id"], email=user.get("email"), role=user.get("role", "authenticated"))
+
+
 def verify_supabase_token(token: str) -> UserContext:
     """
     Verifies a Supabase access token.
@@ -60,6 +79,13 @@ def verify_supabase_token(token: str) -> UserContext:
     Otherwise, inspects the valid payload structure and ensures valid sub (user_id).
     """
     jwt_secret = os.getenv("SUPABASE_JWT_SECRET")
+
+    # When Supabase storage is connected, ALWAYS let Supabase Auth verify the token. This works for
+    # every signing method and rejects forged tokens. If it can't be checked, we refuse (fail closed).
+    supabase_url = os.getenv("SUPABASE_URL")
+    service_key = os.getenv("SUPABASE_SERVICE_ROLE_KEY")
+    if supabase_url and service_key:
+        return _verify_with_supabase_auth(token, supabase_url, service_key)
 
     # If PyJWT is installed and secret is available, perform cryptographic signature verification
     if jwt_secret:
@@ -101,8 +127,8 @@ def verify_supabase_token(token: str) -> UserContext:
 
 
 def get_current_user(
-    authorization: Optional[str] = Header(None, alias="Authorization"),
-    x_test_user_id: Optional[str] = Header(None, alias="X-Test-User-Id")
+    authorization: Optional[str] = Header(None, alias="Authorization", include_in_schema=False),
+    x_test_user_id: Optional[str] = Header(None, alias="X-Test-User-Id", include_in_schema=False)
 ) -> UserContext:
     """
     FastAPI dependency to extract and verify the authenticated user from the Authorization header.
@@ -136,7 +162,7 @@ def get_current_user(
 
 def verify_automation_secret(
     x_automation_secret: Optional[str] = Header(None, alias="X-Automation-Secret"),
-    authorization: Optional[str] = Header(None, alias="Authorization")
+    authorization: Optional[str] = Header(None, alias="Authorization", include_in_schema=False)
 ) -> bool:
     """
     Verifies that a scheduled cron or n8n workflow request has valid authorization.

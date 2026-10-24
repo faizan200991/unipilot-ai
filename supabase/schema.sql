@@ -28,10 +28,33 @@ CREATE TABLE IF NOT EXISTS public.profiles (
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 
 -- -----------------------------------------------------------------------------
+-- 4. COURSE_DOCUMENTS TABLE (Uploaded Syllabi & Assignment Briefs)
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.course_documents (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    course_code TEXT NOT NULL,
+    document_title TEXT NOT NULL,
+    file_name TEXT,
+    raw_text TEXT,
+    extracted_metadata JSONB DEFAULT '{}'::jsonb,
+    is_reviewed BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_course_documents_user ON public.course_documents(user_id);
+
+ALTER TABLE public.course_documents ENABLE ROW LEVEL SECURITY;
+
+-- -----------------------------------------------------------------------------
 -- 2. TASKS TABLE (Assignments, Problem Sets, Projects, Exams)
 -- -----------------------------------------------------------------------------
-CREATE TYPE task_priority AS ENUM ('High', 'Medium', 'Low');
-CREATE TYPE task_status AS ENUM ('pending', 'completed');
+DO $$ BEGIN
+    CREATE TYPE task_priority AS ENUM ('High', 'Medium', 'Low');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN
+    CREATE TYPE task_status AS ENUM ('pending', 'completed');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 CREATE TABLE IF NOT EXISTS public.tasks (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -63,6 +86,7 @@ CREATE TABLE IF NOT EXISTS public.study_sessions (
     user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
     task_id UUID REFERENCES public.tasks(id) ON DELETE CASCADE,
     session_title TEXT NOT NULL,
+    task_title TEXT NOT NULL DEFAULT '',
     subject TEXT NOT NULL,
     session_date DATE NOT NULL,
     duration_hours NUMERIC(3, 1) NOT NULL DEFAULT 1.5 CHECK (duration_hours >= 0.25 AND duration_hours <= 8.0),
@@ -77,25 +101,6 @@ CREATE INDEX IF NOT EXISTS idx_study_sessions_user_date ON public.study_sessions
 ALTER TABLE public.study_sessions ENABLE ROW LEVEL SECURITY;
 
 -- -----------------------------------------------------------------------------
--- 4. COURSE_DOCUMENTS TABLE (Uploaded Syllabi & Assignment Briefs)
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS public.course_documents (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-    course_code TEXT NOT NULL,
-    document_title TEXT NOT NULL,
-    file_name TEXT,
-    raw_text TEXT,
-    extracted_metadata JSONB DEFAULT '{}'::jsonb,
-    is_reviewed BOOLEAN NOT NULL DEFAULT FALSE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
-);
-
-CREATE INDEX IF NOT EXISTS idx_course_documents_user ON public.course_documents(user_id);
-
-ALTER TABLE public.course_documents ENABLE ROW LEVEL SECURITY;
-
--- -----------------------------------------------------------------------------
 -- 5. DEADLINE_ALERTS TABLE (Notifications & Automation Audit Trail)
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.deadline_alerts (
@@ -104,6 +109,11 @@ CREATE TABLE IF NOT EXISTS public.deadline_alerts (
     task_id UUID REFERENCES public.tasks(id) ON DELETE SET NULL,
     alert_type TEXT NOT NULL CHECK (alert_type IN ('overdue', 'critical_24h', 'warning_48h', 'upcoming_7d')),
     message TEXT NOT NULL,
+    task_title TEXT NOT NULL DEFAULT '',
+    subject TEXT NOT NULL DEFAULT '',
+    deadline TIMESTAMPTZ,
+    hours_left NUMERIC NOT NULL DEFAULT 0,
+    recommended_action TEXT NOT NULL DEFAULT '',
     channel TEXT NOT NULL DEFAULT 'in_app',
     is_read BOOLEAN NOT NULL DEFAULT FALSE,
     dispatched_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())

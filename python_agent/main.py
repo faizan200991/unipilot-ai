@@ -18,6 +18,7 @@ from fastapi import (
     status
 )
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import HTTPBearer
 
 from .models import (
     Task,
@@ -39,7 +40,7 @@ from .models import (
     ChatResponse
 )
 from .auth import get_current_user, verify_automation_secret, UserContext
-from .storage import db
+from .storage import db, StorageError
 from .prioritizer import evaluate_task_priority
 from .planner import generate_study_plan
 from .extractor import (
@@ -53,7 +54,10 @@ from .notifications import evaluate_deadline_alerts
 app = FastAPI(
     title="UniPilot AI Backend API",
     description="Production-minded academic backend providing task management, study planning, document extraction, and AI assistant.",
-    version="1.1.0"
+    version="1.1.0",
+    # Declares a Bearer-token scheme so the /docs page shows an "Authorize" button and actually sends the
+    # header (Swagger UI silently drops a plain "Authorization" header field). auto_error=False: it never blocks.
+    dependencies=[Depends(HTTPBearer(auto_error=False))],
 )
 
 app.add_middleware(
@@ -85,6 +89,12 @@ def root():
     }
 
 
+@app.exception_handler(StorageError)
+async def storage_error_handler(request, exc: StorageError):
+    from fastapi.responses import JSONResponse
+    return JSONResponse(status_code=exc.status_code, content={"detail": exc.message})
+
+
 @app.get("/health")
 def health():
     gemini_key_present = bool(os.getenv("GEMINI_API_KEY"))
@@ -94,6 +104,7 @@ def health():
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "gemini_configured": gemini_key_present,
         "supabase_configured": supabase_url_present,
+        "storage": db.mode,  # "supabase" = data is saved in your database, "memory" = lost on restart
         "engine": "FastAPI + PyMuPDF + Gemini + Deterministic Planning Engine"
     }
 
@@ -353,11 +364,7 @@ def check_deadlines_automation(
         tasks_to_check, _ = db.get_tasks(user_id=user_id, status="pending")
     else:
         # Check all pending tasks across the system
-        tasks_to_check = [
-            db._dict_to_task(t)
-            for t in db._tasks.values()
-            if t.get("status") == "pending"
-        ]
+        tasks_to_check = db.all_pending_tasks()
 
     return evaluate_deadline_alerts(tasks=tasks_to_check, user_id=user_id)
 

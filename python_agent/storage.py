@@ -3,6 +3,7 @@ UniPilot AI - Storage & Supabase Database Client
 Provides isolated data persistence with strict tenant ownership.
 Supports live Supabase PostgreSQL queries and an in-memory thread-safe store for local/test use.
 """
+import logging
 import os
 import uuid
 from datetime import datetime, timezone, timedelta
@@ -10,12 +11,36 @@ from typing import List, Optional, Dict, Any
 
 from .models import Task, TaskCreate, TaskUpdate, StudySession, DeadlineAlert
 
+try:  # load .env when running locally (no-op if python-dotenv is missing)
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:  # pragma: no cover
+    pass
+
+
+class StorageError(Exception):
+    """A storage problem that should be reported to the client as an HTTP error."""
+    def __init__(self, message: str, status_code: int = 503):
+        super().__init__(message)
+        self.message = message
+        self.status_code = status_code
+
+
+def _is_uuid(value: Any) -> bool:
+    try:
+        uuid.UUID(str(value))
+        return True
+    except (ValueError, AttributeError, TypeError):
+        return False
+
 
 class DataStore:
     """
     In-memory isolated data store used when Supabase credentials are not supplied,
     or during automated unit tests. Enforces strict user isolation.
     """
+    mode = "memory"
+
     def __init__(self):
         self._tasks: Dict[str, Dict[str, Any]] = {}
         self._study_sessions: Dict[str, Dict[str, Any]] = {}
@@ -54,6 +79,9 @@ class DataStore:
             tasks_list.append(self._dict_to_task(t))
 
         return tasks_list, total
+
+    def all_pending_tasks(self) -> List[Task]:
+        return [self._dict_to_task(t) for t in self._tasks.values() if t.get("status") == "pending"]
 
     def create_task(self, user_id: str, task_in: TaskCreate) -> Task:
         now = datetime.now(timezone.utc)
@@ -245,5 +273,198 @@ class DataStore:
         )
 
 
-# Singleton datastore instance
-db = DataStore()
+class SupabaseStore:
+    """
+    Persists data in Supabase PostgreSQL. The backend verifies the user's token first and then
+    filters EVERY query by user_id, so one student can never read another student's rows.
+    Uses the service-role key, which must only ever live on the server (never in the frontend).
+    """
+    mode = "supabase"
+
+    def __init__(self, client):
+        self.client = client
+
+    # -- helpers --------------------------------------------------------------
+    def _uid(self, user_id: str) -> str:
+        if not _is_uuid(user_id):
+            raise StorageError(
+                "Supabase storage needs a real Supabase user. The demo token can't be used while Supabase is connected.",
+                403,
+            )
+        return str(user_id)
+
+    def _run(self, query):
+        try:
+            return query.execute()
+        except Exception as exc:  # network, constraint, permission, ...
+            logging.getLogger("unipilot.storage").exception("Supabase request failed")
+            raise StorageError("The database request failed. Nothing was saved; please try again.", 503) from exc
+
+    @staticmethod
+    def _iso(value):
+        return value.isoformat() if isinstance(value, datetime) else value
+
+    @staticmethod
+    def _row_to_task(r: Dict[str, Any]) -> Task:
+        return Task(
+            id=r["id"], user_id=r.get("user_id"), title=r["title"], subject=r["subject"],
+            deadline=r.get("deadline"), estimated_hours=float(r.get("estimated_hours") or 2.0),
+            task_type=r.get("task_type", "assignment"), priority=r.get("priority", "Medium"),
+            status=r.get("status", "pending"), notes=r.get("notes") or "",
+            source_document_id=r.get("source_document_id"),
+            created_at=r.get("created_at"), updated_at=r.get("updated_at"),
+        )
+
+    # -- tasks ----------------------------------------------------------------
+    def get_tasks(self, user_id, limit=50, offset=0, status=None, subject=None, priority=None):
+        uid = self._uid(user_id)
+        q = self.client.table("tasks").select("*", count="exact").eq("user_id", uid)
+        if status:
+            q = q.eq("status", status)
+        if subject:
+            q = q.ilike("subject", subject)
+        if priority:
+            q = q.eq("priority", priority)
+        res = self._run(q.order("status").order("deadline", nullsfirst=False).range(offset, offset + limit - 1))
+        rows = res.data or []
+        return [self._row_to_task(r) for r in rows], (res.count if res.count is not None else len(rows))
+
+    def all_pending_tasks(self) -> List[Task]:
+        res = self._run(self.client.table("tasks").select("*").eq("status", "pending").limit(1000))
+        return [self._row_to_task(r) for r in (res.data or [])]
+
+    def create_task(self, user_id, task_in):
+        uid = self._uid(user_id)
+        data = task_in.model_dump() if hasattr(task_in, "model_dump") else task_in.__dict__.copy()
+        data["deadline"] = self._iso(data.get("deadline"))
+        if data.get("source_document_id") and not _is_uuid(data["source_document_id"]):
+            data["source_document_id"] = None
+        data["user_id"] = uid
+        res = self._run(self.client.table("tasks").insert(data))
+        return self._row_to_task(res.data[0])
+
+    def get_task(self, user_id, task_id):
+        uid = self._uid(user_id)
+        if not _is_uuid(task_id):
+            return None
+        res = self._run(self.client.table("tasks").select("*").eq("id", task_id).eq("user_id", uid).limit(1))
+        return self._row_to_task(res.data[0]) if res.data else None
+
+    def update_task(self, user_id, task_id, update_in):
+        uid = self._uid(user_id)
+        if not _is_uuid(task_id):
+            return None
+        if hasattr(update_in, "model_dump"):
+            data = update_in.model_dump(exclude_unset=True)
+        else:
+            data = {k: v for k, v in update_in.__dict__.items() if v is not None}
+        data = {k: self._iso(v) for k, v in data.items() if v is not None}
+        if not data:
+            return self.get_task(uid, task_id)
+        res = self._run(self.client.table("tasks").update(data).eq("id", task_id).eq("user_id", uid))
+        return self._row_to_task(res.data[0]) if res.data else None
+
+    def delete_task(self, user_id, task_id):
+        uid = self._uid(user_id)
+        if not _is_uuid(task_id):
+            return False
+        res = self._run(self.client.table("tasks").delete().eq("id", task_id).eq("user_id", uid))
+        return bool(res.data)
+
+    # -- study sessions -------------------------------------------------------
+    def save_study_sessions(self, user_id, sessions):
+        uid = self._uid(user_id)
+        rows, saved = [], []
+        for s in sessions:
+            d = s.model_dump() if hasattr(s, "model_dump") else s.__dict__.copy()
+            if not _is_uuid(d.get("task_id")):
+                raise StorageError("Study sessions must belong to saved tasks. Save the task first.", 400)
+            row = {
+                "id": str(uuid.uuid4()), "user_id": uid, "task_id": d["task_id"],
+                "task_title": d.get("task_title", ""), "subject": d["subject"],
+                "session_date": d["session_date"], "duration_hours": d["duration_hours"],
+                "session_title": d["session_title"], "is_completed": d.get("is_completed", False),
+                "order_index": d.get("order_index", 0),
+            }
+            rows.append(row)
+        self._run(self.client.table("study_sessions").delete().eq("user_id", uid))
+        if rows:
+            self._run(self.client.table("study_sessions").insert(rows))
+        return self.get_study_sessions(uid)
+
+    def get_study_sessions(self, user_id):
+        uid = self._uid(user_id)
+        res = self._run(self.client.table("study_sessions").select("*").eq("user_id", uid)
+                        .order("session_date").order("order_index"))
+        return [
+            StudySession(
+                id=r["id"], task_id=r["task_id"], task_title=r.get("task_title", ""), subject=r["subject"],
+                session_date=str(r["session_date"]), duration_hours=float(r["duration_hours"]),
+                session_title=r["session_title"], is_completed=r.get("is_completed", False),
+                order_index=r.get("order_index", 0), user_id=r.get("user_id"),
+            )
+            for r in (res.data or [])
+        ]
+
+    # -- alerts ---------------------------------------------------------------
+    def has_recent_alert(self, user_id, task_id, severity, hours=24) -> bool:
+        uid = self._uid(user_id)
+        if not _is_uuid(task_id):
+            return False
+        since = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
+        res = self._run(self.client.table("deadline_alerts").select("id").eq("user_id", uid)
+                        .eq("task_id", task_id).eq("alert_type", severity).gte("dispatched_at", since).limit(1))
+        return bool(res.data)
+
+    def _row_to_alert(self, r) -> DeadlineAlert:
+        return DeadlineAlert(
+            id=r["id"], task_id=r.get("task_id") or "", task_title=r.get("task_title", ""),
+            subject=r.get("subject", ""), deadline=r.get("deadline"), severity=r["alert_type"],
+            hours_left=float(r.get("hours_left") or 0), recommended_action=r.get("recommended_action") or r.get("message", ""),
+            dispatched_at=r.get("dispatched_at"), is_read=r.get("is_read", False),
+        )
+
+    def save_alert(self, user_id, alert):
+        uid = self._uid(user_id)
+        row = {
+            "user_id": uid, "task_id": alert.task_id if _is_uuid(alert.task_id) else None,
+            "alert_type": alert.severity, "message": alert.recommended_action, "channel": "in_app",
+            "task_title": alert.task_title, "subject": alert.subject, "deadline": self._iso(alert.deadline),
+            "hours_left": alert.hours_left, "recommended_action": alert.recommended_action,
+        }
+        res = self._run(self.client.table("deadline_alerts").insert(row))
+        return self._row_to_alert(res.data[0])
+
+    def get_alerts(self, user_id, unread_only=False):
+        uid = self._uid(user_id)
+        q = self.client.table("deadline_alerts").select("*").eq("user_id", uid)
+        if unread_only:
+            q = q.eq("is_read", False)
+        res = self._run(q.order("dispatched_at", desc=True))
+        return [self._row_to_alert(r) for r in (res.data or [])]
+
+    def mark_alert_read(self, user_id, alert_id) -> bool:
+        uid = self._uid(user_id)
+        if not _is_uuid(alert_id):
+            return False
+        res = self._run(self.client.table("deadline_alerts").update({"is_read": True})
+                        .eq("id", alert_id).eq("user_id", uid))
+        return bool(res.data)
+
+    # kept for compatibility with code that converts raw dicts
+    def _dict_to_task(self, d):
+        return self._row_to_task(d)
+
+
+def build_store():
+    """Use Supabase only when BOTH the URL and the service-role key are set; otherwise in-memory."""
+    url = os.getenv("SUPABASE_URL")
+    key = os.getenv("SUPABASE_SERVICE_ROLE_KEY")
+    if url and key:
+        from supabase import create_client  # imported lazily so memory mode needs no network
+        return SupabaseStore(create_client(url, key))
+    return DataStore()
+
+
+# Singleton datastore instance (Supabase if configured, otherwise in-memory)
+db = build_store()
