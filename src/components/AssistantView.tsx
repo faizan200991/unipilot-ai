@@ -44,6 +44,7 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
   ]);
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [failedMessage, setFailedMessage] = useState<string | null>(null);
   const [confirmedActions, setConfirmedActions] = useState<Record<string, boolean>>({});
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -76,6 +77,7 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
 
     setMessages((prev) => [...prev, userMsg]);
     setInputValue('');
+    setFailedMessage(null);
     setIsLoading(true);
 
     try {
@@ -92,6 +94,7 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
         }),
       });
 
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       const assistantMsg: ChatMessage = {
         id: `assistant-${Date.now()}`,
@@ -104,15 +107,8 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
 
       setMessages((prev) => [...prev, assistantMsg]);
     } catch {
-      // Deterministic client fallback
-      const fallbackMsg: ChatMessage = {
-        id: `assistant-fallback-${Date.now()}`,
-        sender: 'assistant',
-        text: `Looking at your upcoming deadlines, your priority should be ${tasks[0]?.title || 'your pending assignments'}. Allocate a 2-hour focus block before working on subsequent courses.`,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        isDemo: true,
-      };
-      setMessages((prev) => [...prev, fallbackMsg]);
+      // Do not fabricate an answer: surface the failure and let the student retry.
+      setFailedMessage(trimmed);
     } finally {
       setIsLoading(false);
     }
@@ -252,7 +248,36 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
           </div>
         )}
 
-        <div ref={messagesEndRef} />
+        {failedMessage && (
+            <div role="alert" className="mr-auto max-w-md rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 space-y-2">
+              <p>The assistant couldn't be reached, so no answer was generated. Your tasks are unchanged.</p>
+              <button
+                type="button"
+                onClick={() => handleSendMessage(failedMessage)}
+                className="min-h-11 px-3 rounded-lg bg-rose-600 text-white font-semibold hover:bg-rose-700 cursor-pointer"
+              >
+                Retry
+              </button>
+            </div>
+          )}
+          {messages.length === 1 && !isLoading && (
+            <div className="space-y-2" aria-label="Suggested questions">
+              <p className="text-xs text-slate-500">Try asking about your own tasks and deadlines:</p>
+              <div className="flex flex-wrap gap-2">
+                {['What should I focus on for the next two hours?', 'Which deadlines are coming up this week?', 'Is my study plan realistic?'].map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    onClick={() => handleSendMessage(q)}
+                    className="min-h-11 px-3 text-xs font-semibold rounded-full border border-slate-300 text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    {q}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <div ref={messagesEndRef} />
       </div>
 
       {/* Suggested Quick Prompts & Input Bar */}

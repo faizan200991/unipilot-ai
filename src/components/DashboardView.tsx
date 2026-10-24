@@ -141,13 +141,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     }
   };
 
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+
   return (
     <div className="p-8 max-w-6xl mx-auto space-y-8">
       {/* 1. Friendly Greeting & Core Status */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold text-slate-900 tracking-tight">
-            Good morning, {profile.fullName.split(' ')[0]}
+            {greeting}, {profile.fullName.split(' ')[0]}
           </h2>
           <p className="text-sm text-slate-500 mt-0.5">
             {profile.major} · {pendingTasks.length} pending assignment

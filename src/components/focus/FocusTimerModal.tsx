@@ -42,7 +42,7 @@ export const FocusTimerModal: React.FC<FocusTimerModalProps> = ({
   const gainNodeRef = useRef<GainNode | null>(null);
 
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !isActive) {
       const initialSecs = defaultDurationMinutes * 60;
       setTotalSeconds(initialSecs);
       setSecondsRemaining(initialSecs);

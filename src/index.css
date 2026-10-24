@@ -11,3 +11,32 @@
     font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Design tokens & accessibility foundations
+   --------------------------------------------------------------------------- */
+:root {
+  --up-accent: #4338ca;        /* indigo-700: 7.3:1 on white */
+  --up-accent-soft: #eef2ff;
+  --up-focus-ring: #4f46e5;
+  --up-radius: 0.75rem;
+}
+
+/* Visible keyboard focus everywhere, without showing rings for mouse clicks */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--up-focus-ring);
+  outline-offset: 2px;
+}
+
+/* Respect users who ask for less motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Never allow page-level sideways scrolling on small screens */
+html, body { max-width: 100%; overflow-x: hidden; }

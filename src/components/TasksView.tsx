@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Task, PriorityLevel, TaskStatus } from '../types';
 import { formatDeadlineRelative, calculateTaskPriority } from '../utils/priority';
+import { ConfirmDialog } from './common/ConfirmDialog';
 
 interface TasksViewProps {
   tasks: Task[];
@@ -108,6 +109,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
   // Quick NLP Add Input State
   const [quickInput, setQuickInput] = useState('');
+  const [taskPendingDelete, setTaskPendingDelete] = useState<Task | null>(null);
 
   // Extract distinct subjects
   const distinctSubjects = useMemo(() => {
@@ -185,6 +187,18 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
   return (
     <div className="p-8 max-w-6xl mx-auto space-y-6">
+      <ConfirmDialog
+        isOpen={taskPendingDelete !== null}
+        title="Delete this task?"
+        description={`"${taskPendingDelete?.title ?? ''}" and its planned study sessions will be removed. This can't be undone, but you can restore everything from a JSON backup.`}
+        confirmLabel="Delete task"
+        destructive
+        onCancel={() => setTaskPendingDelete(null)}
+        onConfirm={() => {
+          if (taskPendingDelete) onDeleteTask(taskPendingDelete.id);
+          setTaskPendingDelete(null);
+        }}
+      />
       {/* Header & Primary Action */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -499,15 +513,17 @@ export const TasksView: React.FC<TasksViewProps> = ({
                   <div className="flex items-center gap-0.5">
                     <button
                       onClick={() => onEditTask(task)}
-                      className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded transition-colors cursor-pointer"
+                      className="p-2.5 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded transition-colors cursor-pointer"
                       title="Edit task"
+                      aria-label={`Edit task: ${task.title}`}
                     >
                       <Edit2 className="w-4 h-4" />
                     </button>
                     <button
-                      onClick={() => onDeleteTask(task.id)}
-                      className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors cursor-pointer"
+                      onClick={() => setTaskPendingDelete(task)}
+                      className="p-2.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded transition-colors cursor-pointer"
                       title="Delete task"
+                      aria-label={`Delete task: ${task.title}`}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>

@@ -31,6 +31,8 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
   const [customTitle, setCustomTitle] = useState('');
   const [isExtracting, setIsExtracting] = useState(false);
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
+  const [extractError, setExtractError] = useState<string | null>(null);
+  const [manualDueDate, setManualDueDate] = useState('');
 
   // Review & extraction state
   const [extractedData, setExtractedData] = useState<CourseDocument['extractedMetadata']>(
@@ -47,6 +49,7 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
   const handleRunExtraction = async () => {
     setIsExtracting(true);
     setSaveSuccessMsg(null);
+    setExtractError(null);
 
     const textToAnalyze = customText || selectedDoc.rawText;
     const fileName = customTitle || selectedDoc.fileName;
@@ -61,22 +64,14 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
         }),
       });
 
+      if (!res.ok) throw new Error(`Server responded with ${res.status}`);
       const data = await res.json();
-      if (data.extracted) {
-        setExtractedData(data.extracted);
-      }
+      if (!data.extracted) throw new Error('No extraction result returned');
+      setExtractedData(data.extracted);
+      setManualDueDate('');
     } catch {
-      // Fallback extraction
-      setExtractedData({
-        courseCode: 'CS304',
-        courseName: 'Operating Systems & Concurrency',
-        assignmentTitle: 'Extracted Assignment',
-        dueDate: null,
-        estimatedWorkloadHours: 4.0,
-        examDates: [],
-        confidence: 'uncertain',
-        extractionNotes: 'Extracted using deterministic fallback. Due date could not be found with certainty.',
-      });
+      // Never show invented results: tell the student the analysis failed.
+      setExtractError('The document could not be analyzed (the server did not respond). Nothing was extracted or saved. Please try again.');
     } finally {
       setIsExtracting(false);
     }
@@ -85,10 +80,13 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
   const handleConfirmAndAddToTasks = () => {
     if (!extractedData) return;
 
-    const fallbackDate = new Date();
-    fallbackDate.setDate(fallbackDate.getDate() + 7); // Default to 7 days if date was null
-
-    const finalDeadline = extractedData.dueDate || fallbackDate.toISOString();
+    // Never invent a deadline: use the extracted date, or the one the student typed in.
+    const finalDeadline = extractedData.dueDate
+      ? extractedData.dueDate
+      : manualDueDate
+      ? new Date(`${manualDueDate}T23:59:00`).toISOString()
+      : null;
+    if (!finalDeadline) return;
     const workload = extractedData.estimatedWorkloadHours || 3.0;
     const priorityCalc = calculateTaskPriority(finalDeadline, workload);
 
@@ -233,7 +231,7 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
                   </div>
 
                   <div className="p-3 bg-slate-50 rounded-lg border border-slate-200/80 space-y-1">
-                    <span className="text-slate-400 font-medium">Detected Due Date</span>
+                    <span className="text-slate-500 font-medium">Proposed due date (please verify)</span>
                     <p
                       className={`text-sm font-mono font-bold ${
                         extractedData.dueDate ? 'text-slate-900' : 'text-amber-600 italic'
@@ -261,6 +259,25 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
                   </div>
                 </div>
 
+                {!extractedData.dueDate && (
+                  <div className="p-3 rounded-lg border border-amber-300 bg-amber-50 text-xs text-amber-900 space-y-2">
+                    <p>
+                      <strong>No due date was found.</strong> UniPilot won't guess one. Enter the date from your
+                      course materials to continue.
+                    </p>
+                    <label className="flex flex-col gap-1 font-semibold" htmlFor="manual-due-date">
+                      Due date (required)
+                      <input
+                        id="manual-due-date"
+                        type="date"
+                        value={manualDueDate}
+                        onChange={(e) => setManualDueDate(e.target.value)}
+                        className="min-h-11 px-3 rounded-lg border border-amber-300 bg-white text-slate-900 font-normal"
+                      />
+                    </label>
+                  </div>
+                )}
+
                 {/* Exam Dates if found */}
                 {extractedData.examDates && extractedData.examDates.length > 0 && (
                   <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 text-xs">
@@ -279,6 +296,12 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
                   </div>
                 )}
 
+                {extractError && (
+                  <div role="alert" className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-lg text-xs">
+                    {extractError}
+                  </div>
+                )}
+
                 {/* Success Feedback banner */}
                 {saveSuccessMsg && (
                   <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg text-xs flex items-center gap-2">
@@ -291,10 +314,11 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
                 <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
                   <button
                     onClick={handleConfirmAndAddToTasks}
-                    className="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                    disabled={!extractedData.dueDate && !manualDueDate}
+                    className="disabled:opacity-50 disabled:cursor-not-allowed min-h-11 px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
                   >
                     <Check className="w-3.5 h-3.5" />
-                    <span>Confirm & Add to My Tasks</span>
+                    <span>Confirm details & add to My Tasks</span>
                   </button>
                 </div>
               </div>

@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { Menu } from 'lucide-react';
+import { useToast } from './components/common/Toast';
 import { Sidebar, NavTab } from './components/Sidebar';
 import { DashboardView } from './components/DashboardView';
 import { TasksView } from './components/TasksView';
@@ -52,6 +54,8 @@ export default function App() {
     getActiveUser() ? 'workspace' : 'landing'
   );
 
+  const toast = useToast();
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [currentTab, setCurrentTab] = useState<NavTab>('dashboard');
   const [tasks, setTasks] = useState<Task[]>([]);
   const [sessions, setSessions] = useState<StudySession[]>([]);
@@ -238,6 +242,7 @@ export default function App() {
       // Re-schedule
       const newSessions = generateClientStudySchedule(updated, profile.targetDailyHours);
       updateSessions(newSessions);
+      toast.success(`Updated "${taskData.title}" and refreshed your study plan.`);
     } else {
       // Creating new task
       const newTask: Task = {
@@ -260,6 +265,7 @@ export default function App() {
       // Update study schedule
       const newSessions = generateClientStudySchedule(updated, profile.targetDailyHours);
       updateSessions(newSessions);
+      toast.success(`Added "${taskData.title}" to My Tasks.`);
     }
   };
 
@@ -287,6 +293,7 @@ export default function App() {
 
     const updatedSessions = sessions.filter((s) => s.taskId !== taskId);
     updateSessions(updatedSessions);
+    toast.success('Task deleted along with its study sessions.');
   };
 
   const handleToggleSession = (sessionId: string) => {
@@ -398,10 +405,28 @@ export default function App() {
         onGoToHome={() => setAppMode('landing')}
         isDarkMode={isDarkMode}
         onToggleDarkMode={handleToggleDarkMode}
+        isOpen={mobileNavOpen}
+        onClose={() => setMobileNavOpen(false)}
       />
+      {mobileNavOpen && (
+        <div className="fixed inset-0 z-30 bg-slate-900/50 lg:hidden" onClick={() => setMobileNavOpen(false)} aria-hidden="true" />
+      )}
 
       {/* 2. Main Content Canvas */}
       <div className="flex-1 flex flex-col min-w-0">
+        <header className={`lg:hidden sticky top-0 z-20 flex items-center gap-3 px-3 py-2 border-b ${isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(true)}
+            aria-label="Open navigation menu"
+            aria-controls="primary-navigation"
+            aria-expanded={mobileNavOpen}
+            className="min-h-11 min-w-11 flex items-center justify-center rounded-lg hover:bg-slate-100/20 cursor-pointer"
+          >
+            <Menu className="w-5 h-5" aria-hidden="true" />
+          </button>
+          <span className="text-sm font-bold">UniPilot AI</span>
+        </header>
         <main className="flex-1 overflow-y-auto">
           {currentTab === 'dashboard' && (
             <DashboardView

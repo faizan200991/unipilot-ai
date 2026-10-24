@@ -211,10 +211,14 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700">Password</label>
+                <label htmlFor="register-password" className="text-xs font-semibold text-slate-700">Password</label>
+                <p id="register-password-hint" className="text-[11px] text-slate-500">At least 6 characters.</p>
                 <div className="relative">
                   <Lock className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
                   <input
+                    id="register-password"
+                    aria-describedby="register-password-hint"
+                    autoComplete="new-password"
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}

@@ -1,3 +1,4 @@
+import { ConfirmDialog } from './common/ConfirmDialog';
 import React, { useState } from 'react';
 import {
   Calendar,
@@ -34,6 +35,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
 }) => {
   const [dailyHours, setDailyHours] = useState(profile.targetDailyHours);
   const [isRegenerating, setIsRegenerating] = useState(false);
+  const [confirmRegen, setConfirmRegen] = useState(false);
 
   // Group sessions by date
   const now = new Date();
@@ -52,6 +54,18 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
       sessions: sessions.filter((s) => s.date === dateStr),
     });
   }
+
+  // Work that is due within the 7-day planning window but doesn't fit in the daily budget
+  const horizonMs = 7 * 24 * 3600 * 1000;
+  const shortfalls = tasks
+    .filter((t) => t.status !== 'completed')
+    .map((t) => {
+      const dueIn = new Date(t.deadline).getTime() - now.getTime();
+      const planned = sessions.filter((x) => x.taskId === t.id).reduce((sum, x) => sum + x.durationHours, 0);
+      return { task: t, dueIn, missing: Math.round((t.estimatedHours - planned) * 10) / 10 };
+    })
+    .filter((x) => x.dueIn >= 0 && x.dueIn <= horizonMs && x.missing > 0.1);
+  const overdueUnplanned = tasks.filter((t) => t.status !== 'completed' && new Date(t.deadline).getTime() < now.getTime());
 
   const totalScheduledHours = sessions.reduce((sum, s) => sum + s.durationHours, 0);
   const completedHours = sessions
@@ -72,6 +86,28 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
 
   return (
     <div className="p-8 max-w-6xl mx-auto space-y-6">
+      <ConfirmDialog
+        isOpen={confirmRegen}
+        title="Replace your current study plan?"
+        description="A new plan will be generated from your pending tasks and a daily budget of the hours you chose. Sessions you've already ticked off will be cleared."
+        confirmLabel="Replace plan"
+        onCancel={() => setConfirmRegen(false)}
+        onConfirm={() => { setConfirmRegen(false); handleRegenerate(); }}
+      />
+      {(shortfalls.length > 0 || overdueUnplanned.length > 0) && (
+        <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 space-y-2">
+          <p className="font-bold">This plan can't cover everything before the deadlines.</p>
+          <ul className="list-disc pl-5 space-y-1 text-xs">
+            {shortfalls.map(({ task, missing }) => (
+              <li key={task.id}>{task.subject}: {task.title} is short by about {missing}h before it's due.</li>
+            ))}
+            {overdueUnplanned.map((t) => (
+              <li key={t.id}>{t.subject}: {t.title} is already overdue and isn't scheduled.</li>
+            ))}
+          </ul>
+          <p className="text-xs">Options: raise your daily hours, ask for an extension, or reduce the scope of the task.</p>
+        </div>
+      )}
       {/* Header & Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -84,7 +120,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
         </div>
 
         <button
-          onClick={handleRegenerate}
+          onClick={() => setConfirmRegen(true)}
           disabled={isRegenerating}
           className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-xs transition-colors cursor-pointer self-start sm:self-auto disabled:opacity-50"
         >

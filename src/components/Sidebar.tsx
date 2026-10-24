@@ -43,6 +43,8 @@ interface SidebarProps {
   onGoToHome?: () => void;
   isDarkMode?: boolean;
   onToggleDarkMode?: () => void;
+  isOpen?: boolean; // mobile drawer state
+  onClose?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -56,6 +58,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onGoToHome,
   isDarkMode = false,
   onToggleDarkMode,
+  isOpen = false,
+  onClose,
 }) => {
   const navItems = [
     {
@@ -109,7 +113,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   ];
 
   return (
-    <aside className={`w-64 border-r flex flex-col shrink-0 min-h-screen transition-colors ${
+    <aside id="primary-navigation" aria-label="Primary" className={`w-64 border-r flex flex-col shrink-0 min-h-screen overflow-y-auto fixed inset-y-0 left-0 z-40 lg:static lg:translate-x-0 transition-transform ${isOpen ? 'translate-x-0' : '-translate-x-full'} ${
       isDarkMode ? 'bg-slate-900 border-slate-800 text-slate-100' : 'bg-white border-slate-200 text-slate-900'
     }`}>
       {/* Brand Header */}
@@ -147,7 +151,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           return (
             <button
               key={item.id}
-              onClick={() => onSelectTab(item.id)}
+              onClick={() => { onSelectTab(item.id); onClose?.(); }}
+              aria-current={isActive ? 'page' : undefined}
               className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition-colors text-left cursor-pointer ${
                 isActive
                   ? isDarkMode
