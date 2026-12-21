@@ -9,14 +9,12 @@ function escapeCsvCell(val: string | number | boolean | null | undefined): strin
   return `"${str}"`;
 }
 
-export function exportAcademicReportCsv(
+export function buildAcademicReportCsv(
   tasks: Task[],
   sessions: StudySession[],
-  profile?: StudentProfile
-): void {
-  const now = new Date();
-  const dateFormatted = now.toISOString().split('T')[0];
-
+  profile?: StudentProfile,
+  now = new Date()
+): string {
   const lines: string[] = [];
 
   // Metadata Header
@@ -98,7 +96,17 @@ export function exportAcademicReportCsv(
     );
   }
 
-  const csvContent = lines.join('\r\n');
+  return lines.join('\r\n');
+}
+
+export function exportAcademicReportCsv(
+  tasks: Task[],
+  sessions: StudySession[],
+  profile?: StudentProfile
+): void {
+  const now = new Date();
+  const dateFormatted = now.toISOString().split('T')[0];
+  const csvContent = buildAcademicReportCsv(tasks, sessions, profile, now);
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
 
