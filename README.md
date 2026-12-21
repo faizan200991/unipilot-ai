@@ -8,6 +8,20 @@ Your studies. Smarter.
 
 UniPilot AI is an academic planning prototype for university students. It brings together assignment tracking, study scheduling, revision and sample document review and local study suggestions in a single workspace. It is an educational project, not a production student records service. Use fictional data when exploring it.
 
+## Live demo & screenshots
+
+[Explore UniPilot AI](https://unipilot-ai.vercel.app/) · [Development roadmap](https://github.com/users/faizan200991/projects/5)
+
+No account is required. The public demo uses fictional data and resets workspace changes when you leave or reload. Live AI and cloud services are disabled.
+
+### Landing page
+
+![UniPilot AI landing page with an introduction and sample academic workspace](docs/screenshots/landing-page.webp)
+
+### Student dashboard
+
+![UniPilot AI demo dashboard showing assignments, deadlines, study planning and workload summaries](docs/screenshots/dashboard.webp)
+
 ## What is available
 
 | Feature | Description |
