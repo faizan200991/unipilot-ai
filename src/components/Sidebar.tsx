@@ -243,7 +243,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {onLogout && (
               <button
                 onClick={onLogout}
-                title="Sign Out / Switch Account"
+                title="Exit demo (resets workspace)"
                 className="p-1.5 text-slate-400 hover:text-red-500 rounded transition-colors cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5" />

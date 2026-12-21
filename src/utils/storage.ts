@@ -2,6 +2,8 @@ import { Task, StudySession, CourseDocument, StudentProfile, CourseGrade, Flashc
 import { SAMPLE_PROFILE, getInitialTasks, SAMPLE_DOCUMENTS, SAMPLE_COURSE_GRADES, SAMPLE_FLASHCARD_DECKS, SAMPLE_FOCUS_LOGS } from './sampleData';
 import { generateClientStudySchedule } from './planner';
 
+const demoData = new Map<string, string>();
+
 const STORAGE_KEYS = {
   TASKS: 'unipilot_tasks_v1',
   SESSIONS: 'unipilot_study_sessions_v1',
@@ -15,7 +17,7 @@ const STORAGE_KEYS = {
 
 export function loadProfile(): StudentProfile {
   try {
-    const raw = localStorage.getItem(STORAGE_KEYS.PROFILE);
+    const raw = demoData.get(STORAGE_KEYS.PROFILE);
     if (raw) return JSON.parse(raw);
   } catch (e) {
     console.error('Failed reading profile from storage', e);
@@ -25,7 +27,7 @@ export function loadProfile(): StudentProfile {
 
 export function saveProfile(profile: StudentProfile): void {
   try {
-    localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(profile));
+    demoData.set(STORAGE_KEYS.PROFILE, JSON.stringify(profile));
   } catch (e) {
     console.error('Failed saving profile', e);
   }
@@ -33,10 +35,10 @@ export function saveProfile(profile: StudentProfile): void {
 
 export function loadTasks(): Task[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEYS.TASKS);
+    const raw = demoData.get(STORAGE_KEYS.TASKS);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed)) return parsed;
     }
   } catch (e) {
     console.error('Failed reading tasks from storage', e);
@@ -48,7 +50,7 @@ export function loadTasks(): Task[] {
 
 export function saveTasks(tasks: Task[]): void {
   try {
-    localStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify(tasks));
+    demoData.set(STORAGE_KEYS.TASKS, JSON.stringify(tasks));
   } catch (e) {
     console.error('Failed saving tasks', e);
   }
@@ -56,10 +58,10 @@ export function saveTasks(tasks: Task[]): void {
 
 export function loadStudySessions(tasks: Task[], dailyHours: number = 3.5): StudySession[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEYS.SESSIONS);
+    const raw = demoData.get(STORAGE_KEYS.SESSIONS);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed)) return parsed;
     }
   } catch (e) {
     console.error('Failed reading sessions from storage', e);
@@ -71,7 +73,7 @@ export function loadStudySessions(tasks: Task[], dailyHours: number = 3.5): Stud
 
 export function saveStudySessions(sessions: StudySession[]): void {
   try {
-    localStorage.setItem(STORAGE_KEYS.SESSIONS, JSON.stringify(sessions));
+    demoData.set(STORAGE_KEYS.SESSIONS, JSON.stringify(sessions));
   } catch (e) {
     console.error('Failed saving sessions', e);
   }
@@ -79,10 +81,10 @@ export function saveStudySessions(sessions: StudySession[]): void {
 
 export function loadCourseDocuments(): CourseDocument[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEYS.DOCUMENTS);
+    const raw = demoData.get(STORAGE_KEYS.DOCUMENTS);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed)) return parsed;
     }
   } catch (e) {
     console.error('Failed reading documents from storage', e);
@@ -93,7 +95,7 @@ export function loadCourseDocuments(): CourseDocument[] {
 
 export function saveCourseDocuments(documents: CourseDocument[]): void {
   try {
-    localStorage.setItem(STORAGE_KEYS.DOCUMENTS, JSON.stringify(documents));
+    demoData.set(STORAGE_KEYS.DOCUMENTS, JSON.stringify(documents));
   } catch (e) {
     console.error('Failed saving documents', e);
   }
@@ -102,10 +104,10 @@ export function saveCourseDocuments(documents: CourseDocument[]): void {
 // Grades Management
 export function loadCourseGrades(): CourseGrade[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEYS.GRADES);
+    const raw = demoData.get(STORAGE_KEYS.GRADES);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed)) return parsed;
     }
   } catch (e) {
     console.error('Failed reading grades from storage', e);
@@ -116,7 +118,7 @@ export function loadCourseGrades(): CourseGrade[] {
 
 export function saveCourseGrades(grades: CourseGrade[]): void {
   try {
-    localStorage.setItem(STORAGE_KEYS.GRADES, JSON.stringify(grades));
+    demoData.set(STORAGE_KEYS.GRADES, JSON.stringify(grades));
   } catch (e) {
     console.error('Failed saving grades', e);
   }
@@ -125,10 +127,10 @@ export function saveCourseGrades(grades: CourseGrade[]): void {
 // Flashcards Management
 export function loadFlashcardDecks(): FlashcardDeck[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEYS.FLASHCARDS);
+    const raw = demoData.get(STORAGE_KEYS.FLASHCARDS);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed)) return parsed;
     }
   } catch (e) {
     console.error('Failed reading flashcards from storage', e);
@@ -139,7 +141,7 @@ export function loadFlashcardDecks(): FlashcardDeck[] {
 
 export function saveFlashcardDecks(decks: FlashcardDeck[]): void {
   try {
-    localStorage.setItem(STORAGE_KEYS.FLASHCARDS, JSON.stringify(decks));
+    demoData.set(STORAGE_KEYS.FLASHCARDS, JSON.stringify(decks));
   } catch (e) {
     console.error('Failed saving flashcards', e);
   }
@@ -148,7 +150,7 @@ export function saveFlashcardDecks(decks: FlashcardDeck[]): void {
 // Focus Session Logs Management
 export function loadFocusLogs(): FocusSessionLog[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEYS.FOCUS_LOGS);
+    const raw = demoData.get(STORAGE_KEYS.FOCUS_LOGS);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) return parsed;
@@ -162,7 +164,7 @@ export function loadFocusLogs(): FocusSessionLog[] {
 
 export function saveFocusLogs(logs: FocusSessionLog[]): void {
   try {
-    localStorage.setItem(STORAGE_KEYS.FOCUS_LOGS, JSON.stringify(logs));
+    demoData.set(STORAGE_KEYS.FOCUS_LOGS, JSON.stringify(logs));
   } catch (e) {
     console.error('Failed saving focus logs', e);
   }
@@ -246,13 +248,14 @@ export function resetToSampleData(): {
   flashcards: FlashcardDeck[];
   focusLogs: FocusSessionLog[];
 } {
+  demoData.clear();
   const tasks = getInitialTasks();
-  const profile = SAMPLE_PROFILE;
+  const profile = structuredClone(SAMPLE_PROFILE);
   const sessions = generateClientStudySchedule(tasks, profile.targetDailyHours);
-  const documents = SAMPLE_DOCUMENTS;
-  const grades = SAMPLE_COURSE_GRADES;
-  const flashcards = SAMPLE_FLASHCARD_DECKS;
-  const focusLogs = SAMPLE_FOCUS_LOGS;
+  const documents = structuredClone(SAMPLE_DOCUMENTS);
+  const grades = structuredClone(SAMPLE_COURSE_GRADES);
+  const flashcards = structuredClone(SAMPLE_FLASHCARD_DECKS);
+  const focusLogs = structuredClone(SAMPLE_FOCUS_LOGS);
 
   saveTasks(tasks);
   saveProfile(profile);

@@ -88,7 +88,7 @@ try:
         sessions: List[StudySession]
 
     class DocumentExtractionInput(BaseModel):
-        document_text: str = Field(..., min_length=10)
+        document_text: str = Field(..., min_length=10, max_length=50000)
         file_name: Optional[str] = None
 
     class DocumentExtractionResult(BaseModel):

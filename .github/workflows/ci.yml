@@ -16,6 +16,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: npm run test:demo
       - run: npm run lint
       - run: npm run build
   backend:
@@ -30,4 +31,4 @@ jobs:
           cache: pip
           cache-dependency-path: python_agent/requirements.txt
       - run: python -m pip install -r python_agent/requirements.txt
-      - run: python -m unittest python_agent.test_agent python_agent.test_supabase_store -v
+      - run: python -m unittest python_agent.test_agent python_agent.test_supabase_store python_agent.test_release_security -v

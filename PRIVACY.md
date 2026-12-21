@@ -1,0 +1,3 @@
+# Public demo privacy
+
+Use fictional academic data only. The public website has no accounts, sends no task or document input to the server, and connects to no AI provider or database. Workspace data stays in memory and resets when leaving or reloading. The theme preference is stored locally. Downloaded backups remain on your device until you delete them. External links and web hosting have their own privacy practices. Older versions may have stored data locally: export anything needed from a trusted local copy, then clear the old website's site data. The current demo removes obsolete local credential records but does not read or migrate older academic records. Do not reuse a password entered in a previous prototype; change it wherever it was reused.

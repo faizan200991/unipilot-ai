@@ -6,8 +6,6 @@ import {
 import { UniPilotLogo } from '../common/UniPilotLogo';
 
 interface HeroLandingPageProps {
-  onGoToLogin: () => void;
-  onGoToRegister: () => void;
   onExploreDemo: () => void;
 }
 
@@ -17,7 +15,7 @@ const features = [
   { title: 'Grades & GPA', description: 'Track grades and explore what-if scenarios for remaining assessments.', icon: GraduationCap, id: 'gpa-tracker' },
   { title: 'Exam revision', description: 'Prepare with flashcards and keep upcoming exams in view.', icon: BookOpen },
   { title: 'Focus timer', description: 'Set aside dedicated study sessions and take intentional breaks.', icon: Clock },
-  { title: 'AI & course documents', description: 'Explore academic assistance and document extraction when AI services are configured.', icon: FileText },
+  { title: 'AI & course documents', description: 'Try local study suggestions and pre-extracted sample documents.', icon: FileText },
 ];
 
 const steps = [
@@ -29,8 +27,8 @@ const steps = [
 const faqs = [
   { q: 'Can I try UniPilot without an account?', a: 'Yes. Explore the interactive demo using sample academic data. No account is needed to open the demo.' },
   { q: 'How does the study planner work?', a: 'It uses your tasks, deadlines and daily study budget to generate a schedule. You can review the plan and adjust it to suit your needs.' },
-  { q: 'Do AI features require configuration?', a: 'Some AI and automation features depend on configured backend services. The demo illustrates the student workspace; it does not guarantee that all external integrations are available.' },
-  { q: 'Can I use real student information?', a: 'UniPilot is currently a development prototype. Use sample data only until production authentication and privacy protections are ready.' },
+  { q: 'Do AI features require configuration?', a: 'Live Gemini, cloud accounts and automation are disabled in the public demo. Sample documents and local study suggestions are available.' },
+  { q: 'Can I use real student information?', a: 'No. Use fictional data only. The demo has no accounts and changes reset when you leave or reload.' },
 ];
 
 const primary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-800 cursor-pointer';
@@ -82,7 +80,7 @@ function WorkspacePreview() {
   );
 }
 
-export const HeroLandingPage: React.FC<HeroLandingPageProps> = ({ onGoToLogin, onGoToRegister, onExploreDemo }) => (
+export const HeroLandingPage: React.FC<HeroLandingPageProps> = ({ onExploreDemo }) => (
   <div className="min-h-screen bg-white font-sans text-slate-900 selection:bg-indigo-100">
     <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:p-3">Skip to content</a>
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
@@ -93,7 +91,7 @@ export const HeroLandingPage: React.FC<HeroLandingPageProps> = ({ onGoToLogin, o
           <a href="#how-it-works" className="hover:text-indigo-700">How it works</a>
           <a href="#faq" className="hover:text-indigo-700">FAQ</a>
         </nav>
-        <button type="button" onClick={onGoToLogin} className="min-h-10 rounded-lg px-3 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 cursor-pointer">Sign in</button>
+        <button type="button" onClick={onExploreDemo} className="min-h-10 rounded-lg px-3 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 cursor-pointer">Open demo</button>
       </div>
     </header>
 
@@ -106,10 +104,10 @@ export const HeroLandingPage: React.FC<HeroLandingPageProps> = ({ onGoToLogin, o
             <p className="mt-5 max-w-lg text-base leading-relaxed text-slate-600 sm:text-lg">Bring assignments, study plans, grades and revision into one organized workspace built for university life.</p>
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <button type="button" onClick={onExploreDemo} className={primary}><Play size={16} /> Explore demo <ArrowRight size={16} /></button>
-              <button type="button" onClick={onGoToRegister} className={secondary}>Get started</button>
+              <a href="https://github.com/faizan200991/unipilot-ai" className={secondary}>View source</a>
             </div>
             <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-700"><span className="inline-flex items-center gap-1.5"><CheckCircle2 size={16} className="text-emerald-700" /> Sample workspace</span><span className="inline-flex items-center gap-1.5"><CheckCircle2 size={16} className="text-emerald-700" /> No account for demo</span></div>
-            <p className="mt-4 max-w-lg text-xs leading-relaxed text-slate-600">Development prototype: use sample data only. AI and automation availability depends on configuration.</p>
+            <p className="mt-4 max-w-lg text-xs leading-relaxed text-slate-600">Public demo: fictional data only. No accounts, live AI, cloud storage or automated email.</p>
           </div>
           <WorkspacePreview />
         </div>
@@ -137,6 +135,6 @@ export const HeroLandingPage: React.FC<HeroLandingPageProps> = ({ onGoToLogin, o
         <div className="flex flex-col items-start justify-between gap-5 rounded-3xl bg-indigo-950 p-6 text-white sm:p-8 lg:flex-row lg:items-center"><div><h2 className="text-2xl font-bold tracking-tight">Ready to organize your next study session?</h2><p className="mt-2 text-sm text-indigo-200">Explore the sample workspace and see how UniPilot fits your routine.</p></div><button type="button" onClick={onExploreDemo} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-indigo-950 hover:bg-indigo-50 cursor-pointer">Open demo <ArrowRight size={16} /></button></div>
       </section>
     </main>
-    <footer className="border-t border-slate-200 bg-slate-50"><div className={`${container} flex flex-wrap items-center justify-between gap-4 py-6`}><div><UniPilotLogo className="h-8" showTagline /><p className="mt-2 text-xs text-slate-600">An academic productivity project.</p></div><nav aria-label="Footer navigation" className="flex flex-wrap items-center gap-5 text-sm font-medium text-slate-600"><a href="#features" className="hover:text-indigo-700">Features</a><a href="#faq" className="hover:text-indigo-700">FAQ</a><button type="button" onClick={onGoToLogin} className="hover:text-indigo-700 cursor-pointer">Sign in</button></nav></div></footer>
+    <footer className="border-t border-slate-200 bg-slate-50"><div className={`${container} flex flex-wrap items-center justify-between gap-4 py-6`}><div><UniPilotLogo className="h-8" showTagline /><p className="mt-2 text-xs text-slate-600">An open-source academic productivity demo.</p></div><nav aria-label="Footer navigation" className="flex flex-wrap items-center gap-5 text-sm font-medium text-slate-600"><a href="#features" className="hover:text-indigo-700">Features</a><a href="https://github.com/faizan200991/unipilot-ai/blob/main/PRIVACY.md" className="hover:text-indigo-700">Privacy</a><a href="#faq" className="hover:text-indigo-700">FAQ</a><button type="button" onClick={onExploreDemo} className="hover:text-indigo-700 cursor-pointer">Open demo</button></nav></div></footer>
   </div>
 );

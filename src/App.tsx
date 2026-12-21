@@ -14,45 +14,33 @@ import { GradesView } from './components/grades/GradesView';
 import { ExamRevisionView } from './components/revision/ExamRevisionView';
 import { FocusTimerModal } from './components/focus/FocusTimerModal';
 import { HeroLandingPage } from './components/auth/HeroLandingPage';
-import { LoginView } from './components/auth/LoginView';
-import { RegisterView } from './components/auth/RegisterView';
 import {
   Task,
   StudySession,
   CourseDocument,
   StudentProfile,
-  AuthUser,
   CourseGrade,
   FlashcardDeck,
   FocusSessionLog,
 } from './types';
 import {
-  loadTasks,
   saveTasks,
-  loadStudySessions,
   saveStudySessions,
-  loadCourseDocuments,
   saveCourseDocuments,
   loadProfile,
   saveProfile,
-  loadCourseGrades,
   saveCourseGrades,
-  loadFlashcardDecks,
   saveFlashcardDecks,
-  loadFocusLogs,
   addFocusLog,
   loadThemeMode,
   saveThemeMode,
   resetToSampleData,
 } from './utils/storage';
 import { generateClientStudySchedule } from './utils/planner';
-import { getActiveUser, setActiveUser, DEMO_USER, logoutStudent } from './utils/auth';
+import { clearLegacyAuth } from './utils/auth';
 
 export default function App() {
-  const [currentUser, setCurrentUser] = useState<AuthUser | null>(getActiveUser());
-  const [appMode, setAppMode] = useState<'landing' | 'login' | 'register' | 'workspace'>(
-    getActiveUser() ? 'workspace' : 'landing'
-  );
+  const [appMode, setAppMode] = useState<'landing' | 'workspace'>('landing');
 
   const toast = useToast();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -88,92 +76,32 @@ export default function App() {
     durationMinutes: 25,
   });
 
-  // Health and AI mode
-  const [isAiDemo, setIsAiDemo] = useState(true);
+  const isAiDemo = true;
 
-  // Initialize state from storage and check health
-  useEffect(() => {
-    const loadedTasks = loadTasks();
-    const loadedProfile = loadProfile();
-    const loadedSessions = loadStudySessions(loadedTasks, loadedProfile.targetDailyHours);
-    const loadedDocs = loadCourseDocuments();
-    const loadedGrades = loadCourseGrades();
-    const loadedDecks = loadFlashcardDecks();
-    const loadedLogs = loadFocusLogs();
+  useEffect(() => { clearLegacyAuth(); }, []);
 
-    setTasks(loadedTasks);
-    setProfile(loadedProfile);
-    setSessions(loadedSessions);
-    setDocuments(loadedDocs);
-    setGrades(loadedGrades);
-    setDecks(loadedDecks);
-    setFocusLogs(loadedLogs);
-
-    // Query backend health
-    fetch('/api/health')
-      .then((res) => res.json())
-      .then((data) => {
-        setIsAiDemo(!data.geminiConfigured);
-      })
-      .catch(() => {
-        setIsAiDemo(true);
-      });
-  }, []);
-
-  // Update profile if current user exists
-  useEffect(() => {
-    if (currentUser) {
-      const p: StudentProfile = {
-        fullName: currentUser.fullName,
-        university: currentUser.university,
-        major: currentUser.major,
-        academicYear: currentUser.academicYear,
-        targetDailyHours: currentUser.targetDailyHours,
-      };
-      setProfile(p);
-      saveProfile(p);
-    }
-  }, [currentUser]);
-
-  // Auth Handlers
-  const handleLoginSuccess = (user: AuthUser) => {
-    setCurrentUser(user);
-    setActiveUser(user);
-    setAppMode('workspace');
-  };
-
-  const handleRegisterSuccess = (user: AuthUser, seedData: boolean) => {
-    setCurrentUser(user);
-    setActiveUser(user);
-
-    if (seedData) {
-      const sample = resetToSampleData();
-      setTasks(sample.tasks);
-      setSessions(sample.sessions);
-      setDocuments(sample.documents);
-      setGrades(sample.grades);
-      setDecks(sample.flashcards);
-      setFocusLogs(sample.focusLogs);
-    } else {
-      setTasks([]);
-      saveTasks([]);
-      setSessions([]);
-      saveStudySessions([]);
-    }
-
+  const handleExploreDemo = () => {
+    const sample = resetToSampleData();
+    setTasks(sample.tasks);
+    setSessions(sample.sessions);
+    setProfile(sample.profile);
+    setDocuments(sample.documents);
+    setGrades(sample.grades);
+    setDecks(sample.flashcards);
+    setFocusLogs(sample.focusLogs);
+    setCurrentTab('dashboard');
+    setAssistantInitialQuestion(undefined);
+    setMobileNavOpen(false);
+    setIsTaskModalOpen(false);
+    setTaskToEdit(null);
+    setIsStatusModalOpen(false);
+    setFocusModal(prev => ({ ...prev, isOpen: false }));
     setAppMode('workspace');
   };
 
   const handleLogout = () => {
-    logoutStudent();
-    setCurrentUser(null);
+    resetToSampleData();
     setAppMode('landing');
-  };
-
-  const handleExploreDemo = () => {
-    setCurrentUser(DEMO_USER);
-    setActiveUser(DEMO_USER);
-    setAppMode('workspace');
   };
 
   // Sync tasks changes
@@ -361,29 +289,7 @@ export default function App() {
   if (appMode === 'landing') {
     return (
       <HeroLandingPage
-        onGoToLogin={() => setAppMode('login')}
-        onGoToRegister={() => setAppMode('register')}
         onExploreDemo={handleExploreDemo}
-      />
-    );
-  }
-
-  if (appMode === 'login') {
-    return (
-      <LoginView
-        onLoginSuccess={handleLoginSuccess}
-        onGoToRegister={() => setAppMode('register')}
-        onGoToHome={() => setAppMode('landing')}
-      />
-    );
-  }
-
-  if (appMode === 'register') {
-    return (
-      <RegisterView
-        onRegisterSuccess={handleRegisterSuccess}
-        onGoToLogin={() => setAppMode('login')}
-        onGoToHome={() => setAppMode('landing')}
       />
     );
   }
@@ -402,7 +308,7 @@ export default function App() {
         onOpenStatusModal={() => setIsStatusModalOpen(true)}
         onOpenFocusTimer={() => handleOpenFocusTimer('Active Study Session', 'General Study', 25)}
         onLogout={handleLogout}
-        onGoToHome={() => setAppMode('landing')}
+        onGoToHome={handleLogout}
         isDarkMode={isDarkMode}
         onToggleDarkMode={handleToggleDarkMode}
         isOpen={mobileNavOpen}
@@ -428,6 +334,7 @@ export default function App() {
           <span className="text-sm font-bold">UniPilot AI</span>
         </header>
         <main className="flex-1 overflow-y-auto">
+          <p role="note" className="px-4 py-2 text-xs font-medium text-indigo-800 bg-indigo-50 border-b border-indigo-100">Public demo · fictional data only · changes reset when you leave or reload · no cloud services connected.</p>
           {currentTab === 'dashboard' && (
             <DashboardView
               tasks={tasks}

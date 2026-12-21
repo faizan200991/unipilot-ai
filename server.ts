@@ -11,10 +11,11 @@ const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const isProd = process.env.NODE_ENV === 'production';
 
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({ limit: '256kb' }));
 
 // Shared Gemini client utility on the server with User-Agent header as required
-const geminiApiKey = process.env.GEMINI_API_KEY || '';
+// Live provider intentionally disabled until authenticated integration is ready.
+const geminiApiKey: string = '';
 const ai = geminiApiKey
   ? new GoogleGenAI({
       apiKey: geminiApiKey,
@@ -565,8 +566,8 @@ async function startServer() {
     }
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`UniPilot AI full-stack server running on http://0.0.0.0:${PORT}`);
+  app.listen(PORT, '127.0.0.1', () => {
+    console.log(`UniPilot AI full-stack server running on http://127.0.0.1:${PORT}`);
     console.log(`Gemini API configured: ${!!geminiApiKey}`);
   });
 }

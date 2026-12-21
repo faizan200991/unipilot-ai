@@ -148,7 +148,7 @@ class TokenVerificationTests(unittest.TestCase):
     def test_valid_token_returns_user_from_supabase(self):
         from unittest import mock
         uid = str(uuid.uuid4())
-        r = mock.Mock(status_code=200); r.json.return_value = {"id": uid, "email": "s@uni.edu"}
+        r = mock.Mock(status_code=200); r.json.return_value = {"id": uid, "email": "s@uni.edu", "role": "authenticated"}
         self.assertEqual(self._verify(r).user_id, uid)
 
     def test_forged_or_expired_token_is_rejected(self):
