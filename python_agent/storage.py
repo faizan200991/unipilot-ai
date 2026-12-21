@@ -13,7 +13,8 @@ from .models import Task, TaskCreate, TaskUpdate, StudySession, DeadlineAlert
 
 try:  # load .env when running locally (no-op if python-dotenv is missing)
     from dotenv import load_dotenv
-    load_dotenv()
+    if os.getenv("ENV") != "test":
+        load_dotenv()
 except ImportError:  # pragma: no cover
     pass
 
@@ -457,7 +458,9 @@ class SupabaseStore:
 
 
 def build_store():
-    """Use Supabase only when BOTH the URL and the service-role key are set; otherwise in-memory."""
+    """Cloud storage is an explicit local experiment, never the default or used in tests."""
+    if os.getenv("ENV") == "test" or os.getenv("UNIPILOT_ENABLE_EXPERIMENTAL_SUPABASE") != "1":
+        return DataStore()
     url = os.getenv("SUPABASE_URL")
     key = os.getenv("SUPABASE_SERVICE_ROLE_KEY")
     if url and key:

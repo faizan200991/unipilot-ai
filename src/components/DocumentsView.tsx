@@ -55,23 +55,12 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
     const fileName = customTitle || selectedDoc.fileName;
 
     try {
-      const res = await fetch('/api/gemini/extract-document', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          documentText: textToAnalyze,
-          fileName,
-        }),
-      });
-
-      if (!res.ok) throw new Error(`Server responded with ${res.status}`);
-      const data = await res.json();
-      if (!data.extracted) throw new Error('No extraction result returned');
-      setExtractedData(data.extracted);
+      const sample = SAMPLE_DOCUMENTS.find(doc => doc.rawText === textToAnalyze && doc.fileName === fileName);
+      setExtractedData(sample?.extractedMetadata);
       setManualDueDate('');
-    } catch {
-      // Never show invented results: tell the student the analysis failed.
-      setExtractError('The document could not be analyzed (the server did not respond). Nothing was extracted or saved. Please try again.');
+      if (!sample?.extractedMetadata) {
+        setExtractError('Live extraction is disabled in the public demo. Select an unchanged fictional sample document to review its prepared metadata.');
+      }
     } finally {
       setIsExtracting(false);
     }
@@ -113,7 +102,7 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
           Course Document Extraction & Syllabus Parser
         </h2>
         <p className="text-sm text-slate-500 mt-0.5">
-          Extract deadlines and workloads from assignment briefs without hallucinated dates.
+          Review prepared metadata from fictional course documents. Live extraction is disabled.
         </p>
       </div>
 
@@ -124,7 +113,7 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
           <span className="font-semibold text-slate-800">
             Anti-Hallucination Policy:{' '}
           </span>
-          UniPilot AI will never invent missing dates or silently commit uncertain deadlines.
+          Review the prepared sample metadata before adding a task. Live document extraction is not active in this demo.
           If an assignment brief does not explicitly state a submission timestamp, the field is
           preserved as <code className="bg-slate-200 px-1 py-0.5 rounded text-slate-800">null</code>,
           flagged with a review warning, and presented for student verification before database commit.
@@ -137,7 +126,7 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
         <div className="lg:col-span-5 space-y-4">
           <div className="bg-white p-5 rounded-lg border border-slate-200 shadow-xs space-y-4">
             <h3 className="text-xs font-semibold text-slate-900 uppercase tracking-wider">
-              1. Choose Sample Document or Paste
+              1. Choose a fictional sample document
             </h3>
 
             {/* Prebuilt Sample Selector Tabs */}
@@ -172,8 +161,8 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
               <textarea
                 rows={10}
                 value={customText || selectedDoc.rawText}
-                onChange={(e) => setCustomText(e.target.value)}
-                placeholder="Paste course syllabus or assignment brief text here..."
+                readOnly
+                placeholder="Select a fictional sample document."
                 className="w-full p-3 text-xs font-mono text-slate-700 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500"
               />
             </div>
@@ -185,7 +174,7 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
               className="w-full py-2.5 px-4 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <Sparkles className={`w-3.5 h-3.5 ${isExtracting ? 'animate-spin' : ''}`} />
-              <span>{isExtracting ? 'Analyzing Document Text...' : 'Analyze & Extract Metadata'}</span>
+              <span>{isExtracting ? 'Analyzing Document Text...' : 'Review Sample Metadata'}</span>
             </button>
           </div>
         </div>
@@ -324,7 +313,7 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
               </div>
             ) : (
               <div className="py-12 text-center text-slate-400 text-xs">
-                Select a sample document on the left and click "Analyze & Extract Metadata".
+                Select a sample document on the left and click "Review Sample Metadata".
               </div>
             )}
           </div>

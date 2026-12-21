@@ -1,3 +1,5 @@
+> **Current release:** This document describes the original prototype. The public release is a static, credential-free demo; cloud authentication, database, live Gemini and automation are not deployed. For supported setup see the root README and `docs/local-development.md`. Do not use real academic data.
+
 # UniPilot AI — Portfolio Demonstration Scenario
 
 This walkthrough provides a realistic script for demonstrating UniPilot AI during portfolio reviews, interviews, or video walkthroughs.

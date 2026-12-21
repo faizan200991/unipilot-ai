@@ -81,34 +81,14 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
     setIsLoading(true);
 
     try {
-      const res = await fetch('/api/gemini/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: trimmed,
-          context: {
-            tasks,
-            sessions,
-            dailyHours: profile.targetDailyHours,
-          },
-        }),
-      });
-
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      const assistantMsg: ChatMessage = {
-        id: `assistant-${Date.now()}`,
-        sender: 'assistant',
-        text: data.reply || 'I checked your course schedule and tasks.',
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        isDemo: data.isDemo,
-        suggestedAction: data.suggestedAction,
-      };
-
-      setMessages((prev) => [...prev, assistantMsg]);
-    } catch {
-      // Do not fabricate an answer: surface the failure and let the student retry.
-      setFailedMessage(trimmed);
+      const pending = tasks.filter(t => t.status !== 'completed');
+      const next = [...pending].sort((a,b) => new Date(a.deadline).getTime() - new Date(b.deadline).getTime())[0];
+      const hours = pending.reduce((sum, t) => sum + t.estimatedHours, 0);
+      const text = next
+        ? `Local demo summary (not a live AI answer): ${pending.length} pending tasks, about ${hours.toFixed(1)} hours of work, and a ${profile.targetDailyHours}h daily budget. Earliest deadline: ${next.title} (${next.subject}). Review your planner before starting a focus block.`
+        : 'Local demo summary: no pending assignments. Add a fictional task to explore planning.';
+      setMessages(prev => [...prev, { id: `assistant-${Date.now()}`, sender: 'assistant', text,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), isDemo: true }]);
     } finally {
       setIsLoading(false);
     }
@@ -154,7 +134,7 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
           {isAiDemo ? (
             <>
               <Cpu className="w-3.5 h-3.5 text-indigo-600" />
-              <span>Demo Mode (Pre-calculated Heuristics)</span>
+              <span>Local demo summary (no live AI)</span>
             </>
           ) : (
             <>

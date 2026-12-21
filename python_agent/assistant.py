@@ -42,7 +42,7 @@ def generate_academic_response(
         priority = getattr(t, "priority", "Medium")
         grounding_summary += f"  * [{priority}] {subject}: {title} (Due: {deadline}, Effort: {est_hours}h)\n"
 
-    api_key = os.getenv("GEMINI_API_KEY")
+    api_key = None  # Live provider disabled pending authenticated integration and quotas.
 
     if api_key:
         try:

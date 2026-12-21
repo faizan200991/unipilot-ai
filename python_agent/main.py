@@ -62,8 +62,8 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=["http://127.0.0.1:3000", "http://localhost:3000"],
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -97,7 +97,7 @@ async def storage_error_handler(request, exc: StorageError):
 
 @app.get("/health")
 def health():
-    gemini_key_present = bool(os.getenv("GEMINI_API_KEY"))
+    gemini_key_present = False
     supabase_url_present = bool(os.getenv("SUPABASE_URL") or os.getenv("VITE_SUPABASE_URL"))
     return {
         "status": "healthy",
@@ -252,7 +252,7 @@ def get_user_study_sessions(user: UserContext = Depends(get_current_user)):
 # -----------------------------------------------------------------------------
 
 @app.post("/api/extract-document", response_model=DocumentExtractionResult)
-def parse_document_text(payload: DocumentExtractionInput):
+def parse_document_text(payload: DocumentExtractionInput, user: UserContext = Depends(get_current_user)):
     """
     Extracts assignments, due dates, and workload from raw text.
     Uses Gemini when configured, or deterministic parser.
@@ -282,7 +282,7 @@ async def upload_and_parse_pdf(
 
     # Read contents with 10MB limit
     MAX_BYTES = 10 * 1024 * 1024
-    contents = await file.read()
+    contents = await file.read(MAX_BYTES + 1)
     if len(contents) > MAX_BYTES:
         raise HTTPException(
             status_code=413,
@@ -338,35 +338,10 @@ def academic_chat(
 
 @app.post("/api/notifications/check-deadlines", response_model=NotificationCheckResponse)
 def check_deadlines_automation(
-    payload: Optional[NotificationCheckRequest] = None,
     authorized: bool = Depends(verify_automation_secret),
-    authorization: Optional[str] = Header(None, alias="Authorization"),
-    x_test_user_id: Optional[str] = Header(None, alias="X-Test-User-Id")
 ):
-    """
-    Protected endpoint to check pending deadlines and trigger notifications.
-    Can be called via scheduled cron or local n8n Community Edition workflow.
-    Requires 'X-Automation-Secret' or valid user Bearer token.
-    Enforces 24-hour deduplication to prevent alert spam.
-    """
-    # Determine user identity if called by a user
-    user_id = None
-    if authorization:
-        try:
-            u = get_current_user(authorization=authorization, x_test_user_id=x_test_user_id)
-            user_id = u.user_id
-        except HTTPException:
-            pass
-
-    if payload and payload.tasks:
-        tasks_to_check = payload.tasks
-    elif user_id:
-        tasks_to_check, _ = db.get_tasks(user_id=user_id, status="pending")
-    else:
-        # Check all pending tasks across the system
-        tasks_to_check = db.all_pending_tasks()
-
-    return evaluate_deadline_alerts(tasks=tasks_to_check, user_id=user_id)
+    """System-wide scheduled job. Only stored tasks are considered."""
+    return evaluate_deadline_alerts(tasks=db.all_pending_tasks())
 
 
 @app.get("/api/notifications", response_model=List[DeadlineAlert])
@@ -396,6 +371,6 @@ def mark_notification_read(
 
 # Backward compatibility for legacy reminder query
 @app.post("/api/reminders", response_model=List[DeadlineAlert])
-def legacy_check_deadlines(tasks: List[Task]):
-    res = evaluate_deadline_alerts(tasks=tasks)
-    return res.active_alerts
+def legacy_check_deadlines(user: UserContext = Depends(get_current_user)):
+    tasks, _ = db.get_tasks(user_id=user.user_id, status="pending")
+    return evaluate_deadline_alerts(tasks=tasks, user_id=user.user_id).active_alerts

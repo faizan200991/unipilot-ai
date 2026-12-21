@@ -208,7 +208,7 @@ def extract_with_gemini(
     Uses Google Gemini via official google-genai SDK for document extraction.
     Falls back to deterministic extraction if SDK is missing or API key is unset.
     """
-    api_key = os.getenv("GEMINI_API_KEY")
+    api_key = None  # Live provider disabled pending authenticated integration and quotas.
     if not api_key:
         return extract_and_validate_document(text, file_name, is_scanned)
 

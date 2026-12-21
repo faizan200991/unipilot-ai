@@ -119,23 +119,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     setAuditResult(null);
 
     try {
-      const res = await fetch('/api/automation/n8n-trigger', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          studentEmail: 'student@pacific.edu',
-          tasks,
-        }),
-      });
-      const data = await res.json();
-      setAuditResult(
-        `Audit complete: ${data.urgentTaskCount} urgent assignment(s) flagged for attention.`
-      );
-    } catch {
-      // Local fallback simulation
-      setAuditResult(
-        `Audit complete: ${dueSoonTasks.length} assignment(s) due within 48h verified.`
-      );
+      setAuditResult(`Local demo check: ${dueSoonTasks.length} assignment(s) due within 48h. No notifications sent.`);
     } finally {
       setIsAutomating(false);
     }
@@ -487,11 +471,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   Deadline Monitor
                 </h3>
               </div>
-              <span className="text-[11px] font-mono text-slate-500">n8n Workflow</span>
+              <span className="text-[11px] font-mono text-slate-500">Local demo</span>
             </div>
 
             <p className="text-xs text-slate-500 leading-relaxed">
-              UniPilot includes an automated scheduled workflow that checks deadlines daily at 08:00 AM.
+              Check sample deadlines locally. Scheduled email and n8n automation are disabled.
             </p>
 
             <button
@@ -504,7 +488,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               ) : (
                 <>
                   <AlertCircle className="w-3.5 h-3.5 text-slate-600" />
-                  <span>Run Deadline Check (n8n Audit)</span>
+                  <span>Run local deadline check</span>
                 </>
               )}
             </button>

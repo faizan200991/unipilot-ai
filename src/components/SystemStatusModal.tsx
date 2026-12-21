@@ -83,7 +83,7 @@ export const SystemStatusModal: React.FC<SystemStatusModalProps> = ({
                 </div>
                 <p className="text-[11px] text-slate-500">
                   {isAiDemo
-                    ? 'Running in safe deterministic demo mode with pre-calculated heuristics. API keys are never required to explore all features.'
+                    ? 'Local deterministic summaries only. Live AI is disabled.'
                     : 'Connected via server-side Express proxy. API keys are never exposed to browser client bundles.'}
                 </p>
               </div>
@@ -102,7 +102,7 @@ export const SystemStatusModal: React.FC<SystemStatusModalProps> = ({
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-500">
-                  Full schema provided in <code className="bg-slate-200 px-1 rounded">supabase/schema.sql</code>. Strict Row Level Security policies enforce <code className="bg-slate-200 px-1 rounded">auth.uid() = user_id</code> with zero cross-tenant access.
+                  Full schema provided in <code className="bg-slate-200 px-1 rounded">supabase/schema.sql</code>. Prototype Row Level Security policies use <code className="bg-slate-200 px-1 rounded">auth.uid() = user_id</code> ; live tenant isolation has not been verified. No database is connected to this demo.
                 </p>
               </div>
             </div>
@@ -138,7 +138,7 @@ export const SystemStatusModal: React.FC<SystemStatusModalProps> = ({
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-500">
-                  Importable workflow in <code className="bg-slate-200 px-1 rounded">n8n/deadline_reminders_workflow.json</code>. Polling cron set to 08:00 AM daily with manual fallback simulation.
+                  Importable workflow in <code className="bg-slate-200 px-1 rounded">n8n/deadline_reminders_workflow.json</code>. Workflow is a development reference only. The public demo runs local checks and sends no reminders.
                 </p>
               </div>
             </div>

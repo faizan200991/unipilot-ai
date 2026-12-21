@@ -1,3 +1,5 @@
+> **Current release:** This document describes the original prototype. The public release is a static, credential-free demo; cloud authentication, database, live Gemini and automation are not deployed. For supported setup see the root README and `docs/local-development.md`. Do not use real academic data.
+
 # UniPilot AI — System Architecture & Engineering Design
 
 UniPilot AI is architected as an academic automation agent designed to showcase solid Computer Science engineering fundamentals: modular separation of concerns, deterministic algorithms for core business logic, safe row-level multi-tenant security, and server-side LLM orchestration with transparent fallback modes.
