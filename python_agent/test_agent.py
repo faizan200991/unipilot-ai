@@ -97,6 +97,36 @@ class TestUniPilotBackend(unittest.TestCase):
             session_date = datetime.strptime(session.session_date, "%Y-%m-%d").date()
             self.assertLessEqual(session_date, deadline_date, "Session scheduled after task deadline!")
 
+    def test_study_plan_deadline_day_is_inclusive(self):
+        """Work may fill the deadline day exactly, but excess hours cannot spill into tomorrow."""
+        task = Task(
+            id="lab", title="Lab report", subject="BIO101", deadline=self.now,
+            estimated_hours=2.0, priority="High", status="pending",
+            created_at=self.now, updated_at=self.now
+        )
+        for capacity, remainder in [(2.0, 0.0), (1.5, 0.5)]:
+            with self.subTest(capacity=capacity):
+                plan = generate_study_plan([task], daily_available_hours=capacity, start_date_str="2026-10-18")
+                self.assertEqual(
+                    [(s.session_date, s.duration_hours) for s in plan.sessions],
+                    [("2026-10-18", capacity)]
+                )
+                self.assertEqual(plan.unscheduled_workload_hours, remainder)
+                self.assertEqual(plan.is_feasible, remainder == 0)
+
+    def test_study_plan_zero_capacity(self):
+        """With no study time, all pending work must remain visible as unscheduled."""
+        task = Task(
+            id="essay", title="Essay outline", subject="ENG101", deadline=self.now + timedelta(days=6),
+            estimated_hours=2.5, priority="Medium", status="pending",
+            created_at=self.now, updated_at=self.now
+        )
+        plan = generate_study_plan([task], daily_available_hours=0.0, start_date_str="2026-10-18")
+        self.assertEqual(plan.sessions, [])
+        self.assertEqual(plan.total_planned_sessions, 0)
+        self.assertEqual(plan.unscheduled_workload_hours, task.estimated_hours)
+        self.assertFalse(plan.is_feasible)
+
     def test_study_plan_respects_daily_limit(self):
         """Total scheduled hours on any day must not exceed daily available hours limit."""
         daily_limit = 3.0
