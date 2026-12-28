@@ -85,3 +85,32 @@ Unlike generic "AI wrappers" that delegate arithmetic to unpredictable LLM promp
 ### E. Automation & n8n
 - A ready-to-run n8n workflow executes daily at 08:00 AM, calling `/api/agent/reminders` to evaluate approaching deadlines.
 - An in-app manual trigger simulates the execution for portfolio reviewers.
+
+
+## 3. Local demo versus optional cloud services
+
+The diagram above describes the original prototype. The public release is a static, credential free demo, so read the diagram with this table.
+
+| Part | Local or demo flow | Optional backend or cloud flow |
+| --- | --- | --- |
+| Sign in | No cloud authentication in the public release | Supabase authentication, with row level security based on `auth.uid() = user_id` |
+| Data | Persistent local storage when offline or unconfigured | Supabase PostgreSQL tables such as `profiles`, `tasks`, `study_sessions`, `course_documents` and `deadline_alerts` |
+| Planning | Deterministic priority and study planner rules run without an LLM | The same rules are also exposed by the local servers listed below |
+| AI help | Deterministic Academic Demo Mode when `GEMINI_API_KEY` is not present | Live Gemini calls from `server.ts` only, never from the client bundle |
+| Automation | Manual in app trigger for reviewers | An n8n workflow can call the deadline endpoint on a schedule |
+
+### Endpoints in the code
+
+These endpoints exist in the repository, but they are not part of the static public release. Run the relevant server locally before calling them.
+
+| Server | Endpoints |
+| --- | --- |
+| Node and Express in `server.ts` | `GET /api/health`, `POST /api/agent/prioritize`, `POST /api/agent/schedule`, `GET /api/agent/reminders`, `POST /api/automation/n8n-trigger`, `POST /api/gemini/extract-document`, `POST /api/gemini/chat` |
+| Python agent in `python_agent/main.py` on port 8000 | `/api/tasks`, `/api/schedule`, `/api/study-sessions`, `/api/extract-pdf`, `/api/extract-document`, `/api/chat`, `/api/notifications/check-deadlines` |
+
+### Limitations to keep in mind
+
+- Do not use real academic data, production credentials or student records with the demo.
+- Cloud authentication, the database, live Gemini and automation are not deployed in the public release.
+- Missing due dates stay `null` and are never guessed, in both local and cloud flows.
+- The n8n deadline call is protected by the `X-Automation-Secret` header, so keep that secret out of the repository.
