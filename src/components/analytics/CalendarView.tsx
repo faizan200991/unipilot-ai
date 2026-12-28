@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -11,6 +11,7 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { Task, StudySession } from '../../types';
+import { getKeyboardNavigationDate } from './calendarNavigation';
 
 interface CalendarViewProps {
   tasks: Task[];
@@ -20,6 +21,13 @@ interface CalendarViewProps {
   onOpenAddTaskForDate?: (dateStr: string) => void;
 }
 
+const formatDateKey = (d: Date) => {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+
 export const CalendarView: React.FC<CalendarViewProps> = ({
   tasks,
   sessions,
@@ -27,11 +35,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   onToggleSession,
   onOpenAddTaskForDate,
 }) => {
-  const [currentDate, setCurrentDate] = useState(new Date(2026, 9, 18)); // Mid October 2026
-  const [selectedDateStr, setSelectedDateStr] = useState<string>(
-    new Date().toISOString().split('T')[0]
-  );
+  const [currentDate, setCurrentDate] = useState(() => new Date());
+  const [selectedDateStr, setSelectedDateStr] = useState(() => formatDateKey(new Date()));
   const [calendarMode, setCalendarMode] = useState<'month' | 'week'>('month');
+  const dayButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const restoreDayFocus = useRef(false);
 
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
@@ -40,14 +48,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     'January', 'February', 'March', 'April', 'May', 'June',
     'July', 'August', 'September', 'October', 'November', 'December'
   ];
-
-  // Helper for formatting date to YYYY-MM-DD
-  const formatDateKey = (d: Date) => {
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
-  };
 
   const handlePrevMonth = () => {
     setCurrentDate(new Date(year, month - 1, 1));
@@ -61,6 +61,28 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     const today = new Date();
     setCurrentDate(today);
     setSelectedDateStr(formatDateKey(today));
+  };
+
+  useEffect(() => {
+    if (restoreDayFocus.current) {
+      dayButtonRefs.current[selectedDateStr]?.focus();
+      restoreDayFocus.current = false;
+    }
+  }, [selectedDateStr]);
+
+  const handleDayKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, dateStr: string) => {
+    const navigationDate = getKeyboardNavigationDate(
+      new Date(`${dateStr}T12:00:00`),
+      event.key
+    );
+    if (!navigationDate) return;
+
+    event.preventDefault();
+    restoreDayFocus.current = true;
+    setSelectedDateStr(formatDateKey(navigationDate));
+    if (navigationDate.getFullYear() !== year || navigationDate.getMonth() !== month) {
+      setCurrentDate(new Date(navigationDate.getFullYear(), navigationDate.getMonth(), 1));
+    }
   };
 
   // Build grid days for Month view
@@ -111,6 +133,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     });
   }
 
+  const rovingDateStr = calendarDays.some((cell) => cell.dateStr === selectedDateStr)
+    ? selectedDateStr
+    : formatDateKey(new Date(year, month, 1));
+
   // Selected Day Items
   const selectedDayTasks = tasks.filter((t) => t.deadline.startsWith(selectedDateStr));
   const selectedDaySessions = sessions.filter((s) => s.date === selectedDateStr);
@@ -123,21 +149,21 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           <div className="flex items-center gap-1">
             <button
               onClick={handlePrevMonth}
-              className="p-1.5 rounded hover:bg-slate-100 text-slate-600 transition-colors cursor-pointer"
-              title="Previous Month"
+              className="p-1.5 rounded hover:bg-slate-100 text-slate-600 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+              aria-label="Previous month"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
             <button
               onClick={handleNextMonth}
-              className="p-1.5 rounded hover:bg-slate-100 text-slate-600 transition-colors cursor-pointer"
-              title="Next Month"
+              className="p-1.5 rounded hover:bg-slate-100 text-slate-600 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+              aria-label="Next month"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
 
-          <h3 className="text-base font-bold text-slate-900 tracking-tight">
+          <h3 aria-live="polite" className="text-base font-bold text-slate-900 tracking-tight">
             {monthNames[month]} {year}
           </h3>
 
@@ -209,12 +235,24 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   const isSelected = cell.dateStr === selectedDateStr;
                   const dayDeadlines = tasks.filter((t) => t.deadline.startsWith(cell.dateStr));
                   const daySessions = sessions.filter((s) => s.date === cell.dateStr);
+                  const dateLabel = new Date(`${cell.dateStr}T12:00:00`).toLocaleDateString('en-US', {
+                    weekday: 'long',
+                    month: 'long',
+                    day: 'numeric',
+                    year: 'numeric',
+                  });
 
                   return (
-                    <div
+                    <button
                       key={cell.dateStr}
+                      ref={(element) => { dayButtonRefs.current[cell.dateStr] = element; }}
                       onClick={() => setSelectedDateStr(cell.dateStr)}
-                      className={`min-h-[92px] p-1.5 transition-colors cursor-pointer flex flex-col justify-between ${
+                      onKeyDown={(event) => handleDayKeyDown(event, cell.dateStr)}
+                      type="button"
+                      aria-label={`${dateLabel}${dayDeadlines.length ? `, ${dayDeadlines.length} deadline${dayDeadlines.length === 1 ? '' : 's'}` : ''}${daySessions.length ? `, ${daySessions.length} study session${daySessions.length === 1 ? '' : 's'}` : ''}`}
+                      aria-pressed={isSelected}
+                      tabIndex={cell.dateStr === rovingDateStr ? 0 : -1}
+                      className={`min-h-[92px] p-1.5 text-left transition-colors cursor-pointer flex flex-col justify-between focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-indigo-600 ${
                         !cell.isCurrentMonth
                           ? 'bg-slate-50/40 text-slate-400'
                           : isSelected
@@ -268,7 +306,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                           </div>
                         )}
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
@@ -287,10 +325,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   const dayName = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : d.toLocaleDateString('en-US', { weekday: 'long' });
 
                   return (
-                    <div
+                    <button
                       key={dKey}
                       onClick={() => setSelectedDateStr(dKey)}
-                      className={`p-3 rounded-lg border transition-colors cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                      type="button"
+                      aria-label={`${d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}, ${dTasks.length} deadline${dTasks.length === 1 ? '' : 's'}, ${dSessions.length} study session${dSessions.length === 1 ? '' : 's'}`}
+                      aria-pressed={dKey === selectedDateStr}
+                      className={`w-full text-left p-3 rounded-lg border transition-colors cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
                         dKey === selectedDateStr
                           ? 'border-indigo-600 bg-indigo-50/30 ring-1 ring-indigo-200'
                           : 'border-slate-200 hover:bg-slate-50'
@@ -329,7 +370,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                           </span>
                         ))}
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
