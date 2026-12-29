@@ -2,10 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { X, Calendar, Clock, BookOpen, AlertCircle, Sparkles } from 'lucide-react';
 import { Task, PriorityLevel } from '../types';
 import { calculateTaskPriority } from '../utils/priority';
+import { findDuplicateTasks } from '../utils/taskDuplicates';
 
 interface TaskModalProps {
   isOpen: boolean;
   onClose: () => void;
+  tasks: Task[];
   onSave: (taskData: {
     id?: string;
     title: string;
@@ -21,6 +23,7 @@ interface TaskModalProps {
 export const TaskModal: React.FC<TaskModalProps> = ({
   isOpen,
   onClose,
+  tasks,
   onSave,
   taskToEdit,
 }) => {
@@ -31,6 +34,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const [estimatedHours, setEstimatedHours] = useState(3.0);
   const [notes, setNotes] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [duplicateTasks, setDuplicateTasks] = useState<Task[]>([]);
 
   useEffect(() => {
     if (taskToEdit) {
@@ -55,6 +59,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       setNotes('');
     }
     setErrorMsg('');
+    setDuplicateTasks([]);
   }, [taskToEdit, isOpen]);
 
   if (!isOpen) return null;
@@ -65,6 +70,20 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     : new Date().toISOString();
 
   const priorityCalc = calculateTaskPriority(combinedIso, estimatedHours);
+
+  const saveTask = () => {
+    onSave({
+      id: taskToEdit?.id,
+      title: title.trim(),
+      subject: subject.trim().toUpperCase(),
+      deadline: combinedIso,
+      estimatedHours: Number(estimatedHours),
+      priority: priorityCalc.priority,
+      notes: notes.trim(),
+    });
+
+    onClose();
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -85,17 +104,17 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       return;
     }
 
-    onSave({
-      id: taskToEdit?.id,
-      title: title.trim(),
-      subject: subject.trim().toUpperCase(),
-      deadline: combinedIso,
-      estimatedHours: Number(estimatedHours),
-      priority: priorityCalc.priority,
-      notes: notes.trim(),
-    });
+    const matches = findDuplicateTasks(
+      { title: title.trim(), subject: subject.trim() },
+      tasks,
+      taskToEdit?.id
+    );
+    if (matches.length) {
+      setDuplicateTasks(matches);
+      return;
+    }
 
-    onClose();
+    saveTask();
   };
 
   return (
@@ -123,6 +142,21 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             </div>
           )}
 
+          {duplicateTasks.length > 0 && (
+            <div
+              role="alert"
+              className="p-3 bg-amber-50 border border-amber-200 text-amber-900 rounded-lg text-xs space-y-2"
+            >
+              <p className="font-semibold">A matching task already exists:</p>
+              <ul className="list-disc pl-4">
+                {duplicateTasks.map((task) => (
+                  <li key={task.id}>{task.title} ({task.subject})</li>
+                ))}
+              </ul>
+              <p>You can still create this task. Existing tasks will not be changed.</p>
+            </div>
+          )}
+
           {/* Title */}
           <div className="space-y-1">
             <label className="text-xs font-semibold text-slate-700">
@@ -131,7 +165,10 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             <input
               type="text"
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                setDuplicateTasks([]);
+              }}
               placeholder="e.g., Process Scheduler & Concurrency Lab"
               className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500"
               autoFocus
@@ -147,7 +184,10 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               <input
                 type="text"
                 value={subject}
-                onChange={(e) => setSubject(e.target.value)}
+                onChange={(e) => {
+                  setSubject(e.target.value);
+                  setDuplicateTasks([]);
+                }}
                 placeholder="e.g., CS 304"
                 className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500"
               />
@@ -227,19 +267,40 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
           {/* Actions */}
           <div className="pt-2 flex items-center justify-end gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-xs font-medium text-slate-600 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-xs transition-colors cursor-pointer"
-            >
-              {taskToEdit ? 'Save Changes' : 'Create Assignment'}
-            </button>
+            {duplicateTasks.length > 0 ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setDuplicateTasks([])}
+                  className="px-4 py-2 text-xs font-medium text-slate-600 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                >
+                  Keep Editing
+                </button>
+                <button
+                  type="button"
+                  onClick={saveTask}
+                  className="px-4 py-2 text-xs font-semibold text-white bg-amber-700 hover:bg-amber-800 rounded-lg shadow-xs transition-colors cursor-pointer"
+                >
+                  Create Anyway
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-4 py-2 text-xs font-medium text-slate-600 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-xs transition-colors cursor-pointer"
+                >
+                  {taskToEdit ? 'Save Changes' : 'Create Assignment'}
+                </button>
+              </>
+            )}
           </div>
         </form>
       </div>

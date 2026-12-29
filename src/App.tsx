@@ -466,6 +466,7 @@ export default function App() {
       {/* Task Creation / Edit Modal */}
       <TaskModal
         isOpen={isTaskModalOpen}
+        tasks={tasks}
         onClose={() => {
           setIsTaskModalOpen(false);
           setTaskToEdit(null);
