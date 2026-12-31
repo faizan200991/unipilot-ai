@@ -1,6 +1,6 @@
 interface DialogKeyboardOptions {
   onEscape: () => void;
-  focusableElements: readonly Pick<HTMLElement, 'focus'>[];
+  focusableElements: readonly HTMLElement[];
   activeElement: Element | null;
 }
 

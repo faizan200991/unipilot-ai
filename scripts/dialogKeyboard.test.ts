@@ -16,6 +16,10 @@ function createKeyEvent(key: string, shiftKey = false) {
   };
 }
 
+function createFocusableElement(focus: () => void): HTMLElement {
+  return { focus } as unknown as HTMLElement;
+}
+
 test('Escape dismisses without invoking a confirmation action', () => {
   const cancel = createKeyEvent('Escape');
   let dismissed = false;
@@ -36,8 +40,8 @@ test('Escape dismisses without invoking a confirmation action', () => {
 
 test('Tab wraps focus in both directions and returns outside focus to the dialog', () => {
   const focused: string[] = [];
-  const cancel = { focus: () => focused.push('cancel') };
-  const confirm = { focus: () => focused.push('confirm') };
+  const cancel = createFocusableElement(() => focused.push('cancel'));
+  const confirm = createFocusableElement(() => focused.push('confirm'));
   const elements = [cancel, confirm];
   const forward = createKeyEvent('Tab');
   const backward = createKeyEvent('Tab', true);
@@ -73,7 +77,7 @@ test('unhandled keys do not dismiss or change focus', () => {
     onEscape: () => {
       dismissed = true;
     },
-    focusableElements: [{ focus: () => assert.fail('Unexpected focus change') }],
+    focusableElements: [createFocusableElement(() => assert.fail('Unexpected focus change'))],
     activeElement: null,
   });
 
