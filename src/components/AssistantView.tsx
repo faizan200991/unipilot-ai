@@ -46,6 +46,7 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [failedMessage, setFailedMessage] = useState<string | null>(null);
   const [confirmedActions, setConfirmedActions] = useState<Record<string, boolean>>({});
+  const [announcement, setAnnouncement] = useState<ChatMessage | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -87,8 +88,15 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
       const text = next
         ? `Local demo summary (not a live AI answer): ${pending.length} pending tasks, about ${hours.toFixed(1)} hours of work, and a ${profile.targetDailyHours}h daily budget. Earliest deadline: ${next.title} (${next.subject}). Review your planner before starting a focus block.`
         : 'Local demo summary: no pending assignments. Add a fictional task to explore planning.';
-      setMessages(prev => [...prev, { id: `assistant-${Date.now()}`, sender: 'assistant', text,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), isDemo: true }]);
+      const assistantMsg: ChatMessage = {
+        id: `assistant-${Date.now()}`,
+        sender: 'assistant',
+        text,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        isDemo: true,
+      };
+      setMessages((prev) => [...prev, assistantMsg]);
+      setAnnouncement(assistantMsg);
     } finally {
       setIsLoading(false);
     }
@@ -258,6 +266,12 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
             </div>
           )}
           <div ref={messagesEndRef} />
+      </div>
+
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {announcement && (
+          <span key={announcement.id}>Assistant replied: {announcement.text}</span>
+        )}
       </div>
 
       {/* Suggested Quick Prompts & Input Bar */}

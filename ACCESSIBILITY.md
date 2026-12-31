@@ -20,6 +20,7 @@ UniPilot helps students plan tasks, study time, grades and revision. Contributor
 ## AI assistance
 
 - Label AI generated suggestions clearly and keep the original student data easy to find.
+- Announce new assistant replies politely without moving focus from the user's current control.
 - Do not place essential instructions only inside a chat response.
 - Provide a plain text summary when a suggestion changes a study plan or grade estimate.
 - Avoid time limits on reading or confirming an AI suggestion.
