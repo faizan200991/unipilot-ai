@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { handleDialogKeydown } from './dialogKeyboard';
 
 interface ConfirmDialogProps {
   isOpen: boolean;
@@ -24,6 +25,8 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
 }) => {
   const cancelRef = useRef<HTMLButtonElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const onCancelRef = useRef(onCancel);
+  onCancelRef.current = onCancel;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -31,29 +34,21 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     cancelRef.current?.focus();
 
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onCancel();
-      } else if (e.key === 'Tab') {
-        // Keep focus inside the two-button dialog
-        const first = cancelRef.current;
-        const last = confirmRef.current;
-        if (!first || !last) return;
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
-      }
+      const focusableElements = [cancelRef.current, confirmRef.current].filter(
+        (element): element is HTMLButtonElement => element !== null
+      );
+      handleDialogKeydown(e, {
+        onEscape: () => onCancelRef.current(),
+        focusableElements,
+        activeElement: document.activeElement,
+      });
     };
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
-      previouslyFocused?.focus?.();
+      if (previouslyFocused?.isConnected) previouslyFocused.focus();
     };
-  }, [isOpen, onCancel]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 

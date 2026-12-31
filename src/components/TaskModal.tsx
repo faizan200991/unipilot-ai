@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, Calendar, Clock, BookOpen, AlertCircle, Sparkles } from 'lucide-react';
 import { Task, PriorityLevel } from '../types';
 import { calculateTaskPriority } from '../utils/priority';
 import { findDuplicateTasks } from '../utils/taskDuplicates';
+import { handleDialogKeydown } from './common/dialogKeyboard';
 
 interface TaskModalProps {
   isOpen: boolean;
@@ -35,6 +36,43 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const [notes, setNotes] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [duplicateTasks, setDuplicateTasks] = useState<Task[]>([]);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLInputElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    titleRef.current?.focus();
+
+    const onKey = (event: KeyboardEvent) => {
+      const focusableElements = Array.from(
+        dialogRef.current?.querySelectorAll<HTMLElement>(
+          'a[href], button, input, select, textarea, [tabindex]'
+        ) ?? []
+      ).filter(
+        (element) =>
+          element.tabIndex >= 0 &&
+          !element.matches(':disabled') &&
+          element.getAttribute('type') !== 'hidden' &&
+          element.getClientRects().length > 0
+      );
+
+      handleDialogKeydown(event, {
+        onEscape: () => onCloseRef.current(),
+        focusableElements,
+        activeElement: document.activeElement,
+      });
+    };
+
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      if (previouslyFocused?.isConnected) previouslyFocused.focus();
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (taskToEdit) {
@@ -119,14 +157,22 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-xl border border-slate-200 shadow-lg max-w-lg w-full overflow-hidden">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="task-modal-title"
+        className="bg-white rounded-xl border border-slate-200 shadow-lg max-w-lg w-full overflow-hidden"
+      >
         {/* Modal Header */}
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-          <h3 className="text-sm font-bold text-slate-900">
+          <h3 id="task-modal-title" className="text-sm font-bold text-slate-900">
             {taskToEdit ? 'Edit Assignment' : 'Add New Assignment'}
           </h3>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Close task dialog"
             className="text-slate-400 hover:text-slate-600 p-1 rounded-md transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -164,6 +210,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             </label>
             <input
               type="text"
+              ref={titleRef}
               value={title}
               onChange={(e) => {
                 setTitle(e.target.value);
@@ -171,7 +218,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               }}
               placeholder="e.g., Process Scheduler & Concurrency Lab"
               className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500"
-              autoFocus
             />
           </div>
 
