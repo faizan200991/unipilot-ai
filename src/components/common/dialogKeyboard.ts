@@ -16,7 +16,9 @@ export function handleDialogKeydown(
 
   if (event.key !== 'Tab' || focusableElements.length === 0) return;
 
-  const activeIndex = focusableElements.findIndex((element) => element === activeElement);
+  const activeIndex = focusableElements.findIndex(
+    (element) => element === (activeElement as unknown as typeof element)
+  );
   if (event.shiftKey && activeIndex <= 0) {
     event.preventDefault();
     focusableElements[focusableElements.length - 1].focus();
